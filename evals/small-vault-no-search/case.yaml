@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: small-vault-no-search
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A lean ICM workspace with AGENTS.md and a generated _index.md; no full-text search index is added, because 40 notes is too few for one to pay off.

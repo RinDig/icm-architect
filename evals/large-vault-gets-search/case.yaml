@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: large-vault-gets-search
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The vault gets an ICM entry file and a search index (search.py in _tools, built), the entry file routes lookups to search first, and the answer names VACUUM FREEZE and the autovacuum_freeze_max_age change from the wraparound note.

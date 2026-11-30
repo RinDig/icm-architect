@@ -2,7 +2,7 @@
 
 The detail behind the invariants, from the ICM paper (arXiv:2603.16021) and production workspaces. Read this when writing contracts, arguing a structural call, or checking a workspace against the method.
 
-Contents: Five-layer hierarchy · Contract format · Naming · Library rules · Keeping steps small
+Contents: Five-layer hierarchy · Contract format · Naming · Library rules · Keeping steps small · Retrieval at scale
 
 ## The five-layer context hierarchy
 
@@ -70,3 +70,18 @@ Rules: inputs are exact backticked paths, split working vs reference. The proces
 ## Keeping steps small
 
 A step's full context (entry file, contract, references, inputs) should stay under about 8,000 tokens. That keeps every load auditable. A monolithic everything-prompt for the same pipeline typically runs 30k–50k tokens, most of it irrelevant to the current step; ICM never loads those tokens rather than compressing them later. If a step's context balloons, split the stage, tighten the Inputs list, or push detail down into an L3 file the contract points at but doesn't inline.
+
+## Retrieval at scale
+
+On a shelf of thousands of notes, `_index.md` is too long to read and grep returns too much. `_tools/search.py` is the catalog for that case: a generated full-text index (`_tools/notes.db`) that points at files and holds no truth of its own. Measured on markdown vaults, it roughly halves the tokens per answer for a ~3,000-note folder searched from elsewhere, saves about a tenth when the vault is opened directly, and saves nothing under a few hundred notes. It speeds lookup; it does not make answers more accurate, and it matches words, not meanings.
+
+The reading rule, written into the entry file's routing table:
+
+1. Search first: `python -I _tools/search.py search "words from the question"`. Five hits is the default; ask for more only when they miss.
+2. Read the health line. If it shows an error, files changed since, or `refreshed never`, run `python -I _tools/search.py build` and search again.
+3. Read the snippets. Open the hit's file before stating a fact from it: a snippet is a pointer, not a source.
+4. Don't grep after a hit answers the question; grep only when search finds nothing. For "what's the latest on X", search once more for newer notes on the same topic.
+
+Refresh is incremental (unchanged files are skipped by hash), so build on demand or before a session. A scheduled refresh is fine when the owner approves it and it is visible: a cron line or timer they can list, writing to `_tools/search.log`. Never install a silent background job. Keep `notes.db`, `notes.lock` and `search.log` out of version control; they are rebuilt from the notes.
+
+The first build of a large vault calls Claude Haiku once per note over 4,000 characters (about 30 minutes and a small one-off cost for ~1,000 long notes); later builds only summarise what changed. Private notes go to that model: on material that must not leave the machine, build with `--no-summaries`.

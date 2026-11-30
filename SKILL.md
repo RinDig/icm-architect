@@ -102,6 +102,7 @@ Walk it cold, as an agent with no memory:
 - Is any fact stored in two places? Pick one home; link from the other.
 - Does `python -I _tools/links.py` pass (or, with no Python, does every link you follow resolve)? After a restructure, it shows every link and contract input inside the tree still resolves; consumers outside it are the owner's list from step 4.
 - Does one contract plus its inputs stay under about 8,000 tokens?
+- If `_tools/search.py` exists, does `python -I _tools/search.py status` show no error and nothing changed since the last refresh?
 - Is every broken invariant explained where it breaks?
 
 Then run the form's own checks, in its reference. If a step fails, fix the structure, not by explaining more but by moving or splitting files until the walk works.
@@ -110,6 +111,7 @@ Then run the form's own checks, in its reference. If a step fails, fix the struc
 
 - **Don't over-structure.** The ladder runs: chat, then a saved prompt or skill, then folders and one agent. Only climb when the rung below is genuinely automated and repeating. A workspace for a thing done twice is scaffolding, not architecture.
 - **Let it harden.** A step that is code names its command, run from the workspace root, e.g. `` 3. Run `python _tools/count_rows.py stages/03_tally/output/rows.csv` ``: the command is the step. A stage may keep `examples/`, one real input and one good output from a run you liked, listed under Inputs. In a working ICM, fold a stage nobody edits, script a check that never fails, and split a contract that keeps growing.
+- **Search when the shelf is large.** Past about 1,000 notes, or when a folder is searched from outside it, copy `scripts/search.py` into `_tools/` and add the search row from `entry.md` to `AGENTS.md`: one indexed query costs far less than grep plus whole-file reads. Below a few hundred notes it saves nothing; `_index.md` is enough. It is the one script that calls a model (Claude Haiku, through `claude -p`, to summarise long notes): a deliberate break of vendor-neutrality, and without `claude` it indexes text and frontmatter only. The reading rule and refresh rules: [references/core.md](references/core.md), Retrieval at scale.
 - **Know where ICM loses.** Real-time multi-agent collaboration, high-concurrency multi-user serving, and automated mid-pipeline branching genuinely need framework code. ICM is for sequential, checked, repeatable work: most knowledge work, but not all of it.
 
 ## References
@@ -119,4 +121,4 @@ Then run the form's own checks, in its reference. If a step fails, fix the struc
 - [references/system-map.md](references/system-map.md): the audit pipeline for a System map. Read when that form is chosen.
 - [references/bundle-from-sources.md](references/bundle-from-sources.md): building a Knowledge bundle from transcripts, interviews or research, with every quote checked. Read when that variant is chosen.
 - [assets/templates/](assets/templates/): copyable starters. Any form: `entry.md` (copied to the root as `AGENTS.md`), `CONTEXT.md`, `stage-CONTEXT.md`, `questionnaire.md`. Context map: `context-map-node.md`, `context-map-schema.md`. System map: `object.md`, `process.md`. Bundle from sources: `concept.md`, `source.md`, `plan.md`, `claim.md`, `bundle-schema.md`, `keep-out.txt`.
-- [scripts/](scripts/): optional standard-library Python, copied into a workspace's `_tools/`. `links.py` checks that links and input paths resolve (`--graph` also writes the graph); `viz.py` draws one or more graphs as `viz.html`; `index.py` writes `_index.md` from the notes; `quotes.py` checks quotes against their sources and keeps keep-out phrases out.
+- [scripts/](scripts/): optional standard-library Python, copied into a workspace's `_tools/`. `links.py` checks that links and input paths resolve (`--graph` also writes the graph); `viz.py` draws one or more graphs as `viz.html`; `index.py` writes `_index.md` from the notes; `quotes.py` checks quotes against their sources and keeps keep-out phrases out; `search.py` keeps a full-text index of a large shelf, searched before grep.
