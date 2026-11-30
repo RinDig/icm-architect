@@ -56,6 +56,8 @@ workspace/
 - Naming convention doubles as an id scheme (`ht10-second-brain`: type + counter + slug).
 - Records can recurse: each record may internally be a mini knowledge bundle or pipeline (a person-record holding its own layered brain; a session-record holding its own six-stage line). Uniformity across records is what makes the library queryable.
 
+Past about 1,000 records, add `_tools/search.py` for lookup ([core.md](core.md), Retrieval at scale); `_index.md` stays the browsable list.
+
 **Watch for:** records drifting from the template shape (re-stamp them); status kept anywhere but the record itself; half-created records with only one file (finish the stamp or archive it).
 
 ## 3. Knowledge bundle — the product is the knowledge
@@ -82,6 +84,8 @@ workspace/
 - Regenerating the bundle is a factory run; every change appends to a log.
 
 **From sources.** When the bundle feeds artifacts (a lecture, course, scripts, docs) and the wording must stay the speaker's, fill it from `sources/raw/` (verbatim, never edited) into `concepts/` (one idea each, quotes cited `(key position)`), `claims/` (outside facts to verify) and `plans/` (one artifact's route through the concepts). `_tools/quotes.py` fails any quote it cannot find in its source. Method: [bundle-from-sources.md](bundle-from-sources.md).
+
+A large bundle may add `_tools/search.py` to find a note by its words; layered loading still decides what to read.
 
 **Watch for:** the bundle read as a search index instead of a model (it answers "how does this think," not "find me the file"); frontmatter fields nobody queries (cut them); extraction runs that edit the product by hand (fix the factory); quotes tidied until they no longer match their source.
 
@@ -117,4 +121,4 @@ workspace/
 
 ## 5. System map — a body of work as an edit graph
 
-The subject is a tree someone will change: a repository, a markdown vault, or both. Nouns become object cards, verbs become process cards, and `effects/` is an index into them, so a later agent can answer "what is this" and "what else moves" without slurping the tree. Its audit pipeline, card sections and walk test: [system-map.md](system-map.md).
+The subject is a tree someone will change: a repository, a markdown vault, or both. Nouns become object cards, verbs become process cards, and `effects/` is an index into them, so a later agent can answer "what is this" and "what else moves" without slurping the tree. Its audit pipeline, card sections and walk test: [system-map.md](system-map.md). On a large subject tree, `search.py` can index the map and its cited files, so a later agent finds the right card without crawling `objects/`.
