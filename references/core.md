@@ -49,6 +49,8 @@ A person reads the draft aloud and confirms the argument order survived from res
 
 Rules: inputs are exact backticked paths, split working vs reference. The process is numbered and short; constraints live in L3 files, not restated here, and a step that is code names its command. Commands run from the workspace root and say `python`; use `python3` or `py` where that is the name. Exactly one check, stated as something a person, a script or a small model does, never a vague "review". A check that isn't a person writes `check.md` beside the output, first line `pass` or `fail: <why>`.
 
+**Optional file lifecycle.** When the owner adopts a retention policy, a stage contract can also declare its run-owned temporary/output paths, retained files and policy reference. Keep the policy in one home, not copied into every contract. This is separate from the stage's output check: a pass does not authorize cleanup. See [file-lifecycle.md](file-lifecycle.md) for the policy template, dependency checks and recovery record. Without an adopted policy, existing retention behavior stays in force.
+
 ## Naming
 
 - The entry file is `AGENTS.md`. A tool that reads another name gets a one-line pointer, never a second copy (syntax as of October 2026): `CLAUDE.md` holds `@AGENTS.md` for Claude Code; `GEMINI.md` holds `@./AGENTS.md` for Gemini CLI; anything else gets a file that says "Read AGENTS.md first."
