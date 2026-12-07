@@ -10,6 +10,9 @@ One job: {the single thing this stage does}.
 
 Do NOT load: {anything an eager agent would wrongly pull in: other stages' references, prior runs, the whole `_shared/` folder}.
 
+## Write Scope
+{Optional.} Only this `output/`. Reference files, other stages, and other runs are read-only; the gate record is written by the runner, not by this stage.
+
 ## Process
 1. If an input is missing or empty, stop and say which.
 2. {Transform, following the reference constraints. A step that is code names its command, run from the workspace root: Run `python _tools/{script}.py {args}`.}
