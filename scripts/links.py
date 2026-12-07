@@ -37,6 +37,7 @@ TICK = re.compile(r"`([^`\s]+)`")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 LINK_KEYS = re.compile(r"^(?:consumes|produces):\s*(.+)$", re.M)
 IMPORT = re.compile(r"^@(\S+\.md)\s*$")
+FENCE = re.compile(r"(`{3,}|~{3,})(.*)")
 
 
 def front_matter(text):
@@ -65,12 +66,14 @@ def field(front, name):
 def lines_outside_fences(body):
     fence = None
     for line in body.splitlines():
-        s = line.lstrip()
-        if s.startswith("```") or s.startswith("~~~"):
-            mark = s[:3]
-            fence = None if fence == mark else (fence or mark)
+        match = FENCE.match(line.lstrip())
+        if fence is not None:
+            if match and match[1].startswith(fence) and not match[2].strip():
+                fence = None
             continue
-        if fence is None:
+        if match and (match[1][0] == "~" or "`" not in match[2]):
+            fence = match[1]
+        else:
             yield line
 
 
