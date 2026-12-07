@@ -11,6 +11,7 @@ The page loads cytoscape and marked from jsDelivr, so viewing it needs the inter
   most-linked one.
 - Draw several graph files together and the links between them become edges.
 """
+import argparse
 import json
 import os
 import re
@@ -61,16 +62,12 @@ def heading_of(path):
 
 
 def main():
-    args = sys.argv[1:]
-    out = None
-    if "-o" in args:
-        i = args.index("-o")
-        out = Path(args[i + 1]).resolve()
-        del args[i:i + 2]
-    if not args:
-        sys.exit(__doc__)
-    graphs = [load(Path(a)) for a in args]
-    out = out or Path(args[0]).resolve().parent / "viz.html"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("graphs", metavar="GRAPH", nargs="+", type=Path)
+    parser.add_argument("-o", metavar="FILE", type=Path)
+    args = parser.parse_intermixed_args()
+    graphs = [load(path) for path in args.graphs]
+    out = args.o.resolve() if args.o else args.graphs[0].resolve().parent / "viz.html"
     many = len(graphs) > 1
 
     folders = [root.name for root, _, _ in graphs]

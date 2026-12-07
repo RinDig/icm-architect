@@ -2,7 +2,7 @@
 """List every relative link and input path that does not resolve. Exit 1 if there are any.
 
 Copy to _tools/ in a workspace and run from anywhere:
-    python -I _tools/links.py [ROOT] [--skip FOLDER ...] [--graph FILE]
+    python -I _tools/links.py [ROOT] [--skip FOLDER]... [--graph FILE]
 ROOT defaults to the folder that holds _tools/. Standard library only.
 
 Checks every .md file outside dot-folders, node_modules/, _archive/, _templates/, raw/ and any
@@ -19,6 +19,7 @@ Fenced code blocks are skipped.
 to FILE), then each file (path, type, title, description, tags) and each link between .md files.
 viz.py draws it.
 """
+import argparse
 import json
 import os
 import re
@@ -81,16 +82,17 @@ def looks_like_path(s):
 
 
 def main():
-    args, skip, graph_out = sys.argv[1:], set(SKIP), None
-    while "--skip" in args:
-        i = args.index("--skip")
-        skip.add(args[i + 1])
-        del args[i:i + 2]
-    if "--graph" in args:
-        i = args.index("--graph")
-        graph_out = Path(args[i + 1]).resolve()
-        del args[i:i + 2]
-    root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("root", metavar="ROOT", nargs="?", type=Path,
+                        default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--skip", metavar="FOLDER", action="append", default=[])
+    parser.add_argument("--graph", metavar="FILE", type=Path)
+    args = parser.parse_args()
+    root = args.root.resolve()
+    if not root.is_dir():
+        parser.error(f"ROOT must be an existing directory: {root}")
+    skip = SKIP.union(args.skip)
+    graph_out = args.graph.resolve() if args.graph else None
 
     files = sorted(f for f in root.rglob("*.md")
                    if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]))
