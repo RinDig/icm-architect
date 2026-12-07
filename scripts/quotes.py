@@ -22,6 +22,7 @@ outside sources/raw/ and _meta/, frontmatter included. --show-cuts lists what ev
 import bisect
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 try:
@@ -47,7 +48,9 @@ problems, warnings, cuts = [], [], []
 
 def norm(s):
     s = s.lower().replace("’", "'").replace("'", "")
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", s)).strip()
+    # Keep letters/numbers in every script, including their combining marks.
+    s = "".join(c if c.isalnum() or unicodedata.category(c).startswith("M") else " " for c in s)
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def secs(t):
@@ -115,6 +118,8 @@ def load_sources(root):
 def check_quote(text, key, position, sources):
     """Return (error or None, warning or None, cut gaps)."""
     pieces = [norm(p) for p in re.split(r"\.\.\.|…", text) if norm(p)]
+    if not pieces:
+        return "the quote has no text to verify after normalization", None, []
     if len(pieces) > 1 and any(len(p.split()) < 2 for p in pieces):
         return "a piece of a cut quote is too short to verify", None, []
     kind, data = sources[key]
