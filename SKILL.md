@@ -68,6 +68,8 @@ Their pauses become stage boundaries. Their "I always check X before Y" become c
 
 **4. Write the contracts.** Root `AGENTS.md` (identity + routing table, from `assets/templates/entry.md`), plus the one-line pointer for each agent the owner uses that reads another name, always including the one you are running in ([references/core.md](references/core.md), Naming); root `CONTEXT.md` (the pipeline or schema), one `CONTEXT.md` per working folder, `setup/questionnaire.md` if the factory needs configuring per user. Inputs are exact backticked paths, split into working (this run) and reference (every run).
 
+For recurring work that needs retention or cleanup, offer the optional [file lifecycle rules](references/file-lifecycle.md). Adopt them only when the owner chooses a policy; otherwise keep existing retention behavior. Stage contracts point to that policy and declare their managed paths; completing a stage does not itself authorize deletion.
+
 **5. Validate with the walk test** (below).
 
 ## Restructure mode
@@ -103,6 +105,7 @@ Walk it cold, as an agent with no memory:
 - Does `python -I _tools/links.py` pass (or, with no Python, does every link you follow resolve)? After a restructure, it shows every link and contract input inside the tree still resolves; consumers outside it are the owner's list from step 4.
 - Does one contract plus its inputs stay under about 8,000 tokens?
 - Is every broken invariant explained where it breaks?
+- If a file lifecycle policy is enabled, can you identify its run boundary, protected files, cleanup trigger, downstream release evidence and retained recovery record? Apply the lifecycle reference's walk test as well.
 
 Then run the form's own checks, in its reference. If a step fails, fix the structure, not by explaining more but by moving or splitting files until the walk works.
 
@@ -115,6 +118,7 @@ Then run the form's own checks, in its reference. If a step fails, fix the struc
 ## References
 
 - [references/core.md](references/core.md): the five-layer context hierarchy, the contract format, naming, library rules. Read when writing contracts or when a structural call is contested.
+- [references/file-lifecycle.md](references/file-lifecycle.md): optional retention and cleanup rules for run-owned files, with a copyable policy template. Read only when the owner wants this feature; no cleanup is enabled by default.
 - [references/forms.md](references/forms.md): the five forms in depth: skeletons, moves, failure modes. Read at step 2 of Build or Restructure.
 - [references/system-map.md](references/system-map.md): the audit pipeline for a System map. Read when that form is chosen.
 - [references/bundle-from-sources.md](references/bundle-from-sources.md): building a Knowledge bundle from transcripts, interviews or research, with every quote checked. Read when that variant is chosen.

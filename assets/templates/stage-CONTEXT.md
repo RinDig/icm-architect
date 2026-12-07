@@ -22,3 +22,12 @@ Do NOT load: {anything an eager agent would wrongly pull in: other stages' refer
 
 ## Check
 {Who or what checks, as one concrete act: a person reads it aloud / `_tools/{script}.py` confirms the totals / a small model answers {question}. A check that isn't a person writes `check.md` beside the output, first line `pass` or `fail: <why>`. Edit the output in place; the next stage reads whatever is here.}
+
+{Optional: include the following section only after the owner adopts a file lifecycle policy; otherwise omit it.}
+
+## File lifecycle (optional)
+- Policy: `{relative-path-to-adopted-policy}` (trigger, authorization and cleanup record live there).
+- Run-owned temporary paths: `{exact-run-relative-paths}`; outputs: `{exact-run-relative-paths}`.
+- Retain: `{original-inputs, shared-dependencies, final-deliverables, necessary-source-and-parameter-paths}`.
+- Downstream consumers and release evidence: `{consumer-contracts-and-check-records}`. Until released, keep their inputs even if this stage passes or a retention period expires.
+- Completion after cleanup: `{retained-completion-record}`; if outputs/checks are retired, state how this contract locates their acceptance and recovery evidence.
