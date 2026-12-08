@@ -101,11 +101,16 @@ def main():
             raw = target[1:-1] if target.startswith("<") else target
             if re.match(r"^[a-z]+:", raw) or raw.startswith("#"):
                 return m.group(0)
-            path = (file.parent / urllib.parse.unquote(raw.split("#")[0])).resolve()
+            target_path, separator, fragment = raw.partition("#")
+            path = (file.parent / urllib.parse.unquote(target_path)).resolve()
             if path in ids:
                 return f"[{label}](/{ids[path]}.md)"
             if path.exists():
-                return f"[{label}]({urllib.parse.quote(Path(os.path.relpath(path, out.parent)).as_posix())})"
+                relative = Path(os.path.relpath(path, out.parent)).as_posix()
+                url = urllib.parse.quote(relative) + separator + fragment
+                if target.startswith("<"):
+                    url = f"<{url}>"
+                return f"[{label}]({url})"
             return m.group(0)
         return LINK.sub(fix, body_of(file))
 
