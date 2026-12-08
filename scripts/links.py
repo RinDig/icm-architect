@@ -19,6 +19,7 @@ Fenced code blocks are skipped.
 to FILE), then each file (path, type, title, description, tags) and each link between .md files.
 viz.py draws it.
 """
+import fnmatch
 import json
 import os
 import re
@@ -92,8 +93,12 @@ def main():
         del args[i:i + 2]
     root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
 
-    files = sorted(f for f in root.rglob("*.md")
-                   if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]))
+    files = []
+    for folder, dirs, names in os.walk(root):
+        # Prune ignored subtrees before os.walk lists their contents.
+        dirs[:] = [name for name in dirs if not name.startswith(".") and name not in skip]
+        files.extend(Path(folder) / name for name in fnmatch.filter(names, "*.md"))
+    files.sort()
     broken, nodes, edges, checked = [], [], [], 0
 
     def link(f, rel, target):
