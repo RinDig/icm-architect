@@ -32,7 +32,7 @@ except Exception:
     pass
 
 SKIP = {"node_modules", "_archive", "_templates", "raw"}
-LINK = re.compile(r"\[[^\]]*\]\((<[^>]+>|[^)\s]+)\)")
+LINK = re.compile(r"\[[^\]]*\]\((<[^>]+>|[^)\s]+)(?:\s+[^)]*)?\)")
 TICK = re.compile(r"`([^`\s]+)`")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 LINK_KEYS = re.compile(r"^(?:consumes|produces):\s*(.+)$", re.M)
@@ -84,10 +84,14 @@ def main():
     args, skip, graph_out = sys.argv[1:], set(SKIP), None
     while "--skip" in args:
         i = args.index("--skip")
+        if i + 1 >= len(args) or args[i + 1].startswith("-"):
+            sys.exit("--skip requires a folder")
         skip.add(args[i + 1])
         del args[i:i + 2]
     if "--graph" in args:
         i = args.index("--graph")
+        if i + 1 >= len(args) or args[i + 1].startswith("-"):
+            sys.exit("--graph requires a file")
         graph_out = Path(args[i + 1]).resolve()
         del args[i:i + 2]
     root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent

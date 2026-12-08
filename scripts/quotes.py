@@ -196,8 +196,7 @@ def main():
             quote, key, position = m.group(1), m.group(2), m.group(3)
             cited.add(m.start())
             if key not in sources:
-                if CITATION_LIKE.search(position or ""):
-                    problems.append(f"{rel}: unknown source key '{key}' for: {quote[:50]}")
+                problems.append(f"{rel}: unknown source key '{key}' for: {quote[:50]}")
                 continue
             quotes += 1
             error, warn, gaps = check_quote(quote, key, position, sources)
