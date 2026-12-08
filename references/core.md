@@ -62,7 +62,7 @@ Rules: inputs are exact backticked paths, split working vs reference. The proces
 
 - **The catalog holds no books.** Routing files point at everything and store almost nothing. When a routing file grows, it is absorbing payload: move the payload to a shelf.
 - **One home per fact; a link beats a copy.** Duplication is how structures rot.
-- **Generated indexes are never hand-edited.** An index built from frontmatter by a script (`_tools/index.py`) cannot drift; a hand-curated one always does.
+- **Generated indexes are never hand-edited.** Rebuild them from frontmatter with `_tools/index.py`. For a large shelf, `python -I _tools/index.py --max-chars 16000 concepts` gives each generated catalog a character budget and adds page links to `_index.md` when needed. Characters are only a proxy for token usage. Use the same options with `--check` to detect missing, edited, or stale generated files without changing them.
 - **The structure is the documentation.** If something needs explaining, the explanation goes in that folder's `CONTEXT.md`, not in a wiki elsewhere and not in anyone's head. A new collaborator should understand the pipeline by reading the CONTEXT files top to bottom, without running anything.
 - **Method and instance live apart.** The blank, reusable template of a structure is a different artifact from any filled-in deployment of it. When a structure proves out, extract the template before it tangles with the data.
 - **Working sessions end in artifacts.** A workshop, interview, or planning call that produces only slides has failed the structure; it should end with files the structure can shelve.
