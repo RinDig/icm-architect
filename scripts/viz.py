@@ -75,16 +75,20 @@ def main():
 
     folders = [root.name for root, _, _ in graphs]
     ids, nodes, names = {}, [], []
-    for root, items, _ in graphs:
+    for graph_index, (root, items, _) in enumerate(graphs, 1):
         names.append(heading_of(root / "AGENTS.md") or heading_of(root / "CLAUDE.md") or heading_of(root / "index.md") or root.name)
         prefix = root.name if folders.count(root.name) == 1 else f"{root.parent.name}/{root.name}"
         for n in items:
             if Path(n["node"]).name.lower() in CATALOGS:
                 continue
-            nid = (f"{prefix}/" if many else "") + n["node"][:-3]
-            ids[(root / n["node"]).resolve()] = nid
+            path = (root / n["node"]).resolve()
+            if path in ids:  # The same note can appear in overlapping graph inputs.
+                continue
+            display_id = (f"{prefix}/" if many else "") + n["node"][:-3]
+            nid = f"{graph_index}/{display_id}" if many else display_id
+            ids[path] = nid
             tags = [t.strip() for t in (n.get("tags") or "").strip("[]").split(",") if t.strip()]
-            nodes.append({"data": {"id": nid, "label": n["title"], "type": n["type"] or "untyped",
+            nodes.append({"data": {"id": nid, "displayId": display_id, "label": n["title"], "type": n["type"] or "untyped",
                                    "description": n["description"], "tags": tags, "size": 30,
                                    "resource": Path(os.path.relpath(root / n["node"], out.parent)).as_posix()}})
 
@@ -489,7 +493,7 @@ window.BUNDLE = __DATA__;
     chip.style.background = data.color;
 
     document.getElementById("detail-title").textContent = data.label;
-    document.getElementById("detail-id").textContent = conceptId;
+    document.getElementById("detail-id").textContent = data.displayId;
     document.getElementById("detail-description").textContent = data.description || "—";
 
     const resourceEl = document.getElementById("detail-resource");
