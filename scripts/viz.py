@@ -107,7 +107,10 @@ def main():
                 return f"[{label}](/{ids[path]}.md)"
             if path.exists():
                 relative = Path(os.path.relpath(path, out.parent)).as_posix()
-                return f"[{label}]({urllib.parse.quote(relative)}{separator}{fragment})"
+                url = urllib.parse.quote(relative) + separator + fragment
+                if target.startswith("<"):
+                    url = f"<{url}>"
+                return f"[{label}]({url})"
             return m.group(0)
         return LINK.sub(fix, body_of(file))
 

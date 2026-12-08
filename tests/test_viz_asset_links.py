@@ -16,7 +16,9 @@ class AssetLinkTests(unittest.TestCase):
             root.mkdir()
             (root / "report #1.pdf").touch()
             (root / "note.md").write_text(
-                "[page](report%20%231.pdf#page=3)\n[file](report%20%231.pdf)\n",
+                "[page](report%20%231.pdf#page=3)\n"
+                "[file](report%20%231.pdf)\n"
+                "[search](<report%20%231.pdf#search=annual report>)\n",
                 encoding="utf-8",
             )
             graph = Path(tmp) / "graph.jsonl"
@@ -27,5 +29,7 @@ class AssetLinkTests(unittest.TestCase):
             bundle, _ = json.JSONDecoder().raw_decode(data)
             self.assertEqual(
                 bundle["bodies"]["note"],
-                "[page](workspace/report%20%231.pdf#page=3)\n[file](workspace/report%20%231.pdf)\n",
+                "[page](workspace/report%20%231.pdf#page=3)\n"
+                "[file](workspace/report%20%231.pdf)\n"
+                "[search](<workspace/report%20%231.pdf#search=annual report>)\n",
             )
