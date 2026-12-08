@@ -25,6 +25,7 @@ workspace/
 - Handoff = one stage's `output/` is the next stage's input. A person (or the stage's named check) reads the file in between; the next stage reads whatever is there.
 - Each contract carries a "load this / do NOT load that" inputs list.
 - `status` is answered by scanning `stages/*/output/` for files and any `check.md` verdicts.
+- For a compact handoff report, optionally copy `scripts/status.py` to `_tools/` and run `python -I _tools/status.py [ROOT]`. It reads numbered stages in order and reports `Working`, `Reference`, and `Example` paths and `` `file` -> `folder/` `` outputs written like the stage template. Inputs can be relative to the stage or workspace root; outputs are relative to the stage. A check is reported from `output/check.md` when present. When no verdict is recorded, the stage contract still tells the reader how to check.
 - Stage boundaries sit where the person naturally pauses to check. Surfacing the judgment call (an outline, a structural plan) as an editable file *before* the expensive downstream work is the whole trick: correction is cheapest at the earliest check.
 - Several pipelines that share one brand or voice (an Umbrella) each keep their own entry file and share no state except the factory at the root. The root entry file routes by task ("a talking-head video: 03; animating a diagram: 05") and holds nothing else.
 
