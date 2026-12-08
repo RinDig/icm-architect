@@ -1,6 +1,6 @@
 ---
 name: icm-architect
-description: Design a process, idea or body of knowledge into an ICM (Interpretable Context Methodology) workspace, where folder structure is the agent architecture, or restructure an existing folder, repo or vault into one. Use for "make this an ICM", "ICM this", "build me a workspace", "structure this for agents", "map this repo", "audit this folder", "what would a change hit", a second brain, team brain or context map, or turning transcripts and research into material for lectures, scripts or docs.
+description: Design a process, idea or body of knowledge into an ICM (Interpretable Context Methodology) workspace, where folder structure is the agent architecture, or restructure an existing folder, repo or vault into one. Use for "make this an ICM", "ICM this", "build me a workspace", "structure this for agents", "map this repo", "audit this folder", "what would a change hit", a second brain, team brain or context map, cutting the tokens an agent spends searching a large vault, or turning transcripts and research into material for lectures, scripts or docs.
 license: MIT
 ---
 
@@ -110,6 +110,7 @@ Then run the form's own checks, in its reference. If a step fails, fix the struc
 
 - **Don't over-structure.** The ladder runs: chat, then a saved prompt or skill, then folders and one agent. Only climb when the rung below is genuinely automated and repeating. A workspace for a thing done twice is scaffolding, not architecture.
 - **Let it harden.** A step that is code names its command, run from the workspace root, e.g. `` 3. Run `python _tools/count_rows.py stages/03_tally/output/rows.csv` ``: the command is the step. A stage may keep `examples/`, one real input and one good output from a run you liked, listed under Inputs. In a working ICM, fold a stage nobody edits, script a check that never fails, and split a contract that keeps growing.
+- **Search before you grep, once it's big.** When a workspace or vault grows to thousands of notes, an agent spends most of its tokens grepping and reading files that don't hold the answer. Add `_tools/search.py` and a short rule in `AGENTS.md` that sends the agent to one ranked search first: [references/search-index.md](references/search-index.md). Below a few hundred notes it saves nothing; don't add it.
 - **Know where ICM loses.** Real-time multi-agent collaboration, high-concurrency multi-user serving, and automated mid-pipeline branching genuinely need framework code. ICM is for sequential, checked, repeatable work: most knowledge work, but not all of it.
 
 ## References
@@ -118,5 +119,6 @@ Then run the form's own checks, in its reference. If a step fails, fix the struc
 - [references/forms.md](references/forms.md): the five forms in depth: skeletons, moves, failure modes. Read at step 2 of Build or Restructure.
 - [references/system-map.md](references/system-map.md): the audit pipeline for a System map. Read when that form is chosen.
 - [references/bundle-from-sources.md](references/bundle-from-sources.md): building a Knowledge bundle from transcripts, interviews or research, with every quote checked. Read when that variant is chosen.
+- [references/search-index.md](references/search-index.md): a full-text search index over a large workspace's notes, the entry-file rule that sends the agent there, and the timer that keeps it current. Read when a tree has outgrown grep.
 - [assets/templates/](assets/templates/): copyable starters. Any form: `entry.md` (copied to the root as `AGENTS.md`), `CONTEXT.md`, `stage-CONTEXT.md`, `questionnaire.md`. Context map: `context-map-node.md`, `context-map-schema.md`. System map: `object.md`, `process.md`. Bundle from sources: `concept.md`, `source.md`, `plan.md`, `claim.md`, `bundle-schema.md`, `keep-out.txt`.
-- [scripts/](scripts/): optional standard-library Python, copied into a workspace's `_tools/`. `links.py` checks that links and input paths resolve (`--graph` also writes the graph); `viz.py` draws one or more graphs as `viz.html`; `index.py` writes `_index.md` from the notes; `quotes.py` checks quotes against their sources and keeps keep-out phrases out.
+- [scripts/](scripts/): optional standard-library Python, copied into a workspace's `_tools/`. `links.py` checks that links and input paths resolve (`--graph` also writes the graph); `viz.py` draws one or more graphs as `viz.html`; `index.py` writes `_index.md` from the notes; `quotes.py` checks quotes against their sources and keeps keep-out phrases out; `search.py` keeps a SQLite full-text index of the notes in `_search/` and answers one ranked search.

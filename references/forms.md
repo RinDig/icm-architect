@@ -83,7 +83,7 @@ workspace/
 
 **From sources.** When the bundle feeds artifacts (a lecture, course, scripts, docs) and the wording must stay the speaker's, fill it from `sources/raw/` (verbatim, never edited) into `concepts/` (one idea each, quotes cited `(key position)`), `claims/` (outside facts to verify) and `plans/` (one artifact's route through the concepts). `_tools/quotes.py` fails any quote it cannot find in its source. Method: [bundle-from-sources.md](bundle-from-sources.md).
 
-**Watch for:** the bundle read as a search index instead of a model (it answers "how does this think," not "find me the file"); frontmatter fields nobody queries (cut them); extraction runs that edit the product by hand (fix the factory); quotes tidied until they no longer match their source.
+**Watch for:** the bundle read as a search index instead of a model (it answers "how does this think," not "find me the file"; for finding, add `_tools/search.py` beside it, see [search-index.md](search-index.md)); frontmatter fields nobody queries (cut them); extraction runs that edit the product by hand (fix the factory); quotes tidied until they no longer match their source.
 
 ## 4. Context map — the organization as a graph
 
