@@ -123,7 +123,6 @@ def main():
             if h:
                 in_inputs = h.group(2).strip().lower() == "inputs"
                 title = title or (h.group(2) if h.group(1) == "#" else "")
-                continue
             imp = IMPORT.match(line.strip())
             if imp and not re.match(r"^(~|/|[A-Za-z]:)", imp.group(1)):  # home or absolute paths aren't the tree's
                 link(f, rel, imp.group(1))
