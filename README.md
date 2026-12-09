@@ -36,6 +36,20 @@ Keep the folder named `icm-architect`: a skill's name must match its folder.
 
 One copy in `~/.agents/skills/` serves Codex and Gemini CLI, and Hermes can be pointed at it.
 
+### Agent skills marketplace
+
+Primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). Add this repo as a marketplace, then install `icm-architect@icm-architect`. Compatible clients (including Codex and Claude Code) load the same plugin from that entry; the skill itself stays under `skills/icm-architect/` and is the same method as root `SKILL.md`.
+
+```bash
+# Codex
+codex plugin marketplace add RinDig/icm-architect
+codex plugin add icm-architect@icm-architect
+
+# Claude Code
+claude plugin marketplace add RinDig/icm-architect
+claude plugin install icm-architect@icm-architect
+```
+
 Then ask your agent to "ICM this", "structure this for agents", or "build me a workspace for X".
 
 ## What's inside

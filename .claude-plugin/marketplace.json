@@ -1,0 +1,25 @@
+{
+  "name": "icm-architect",
+  "description": "Agent skills marketplace for ICM Architect (folder structure as agent architecture)",
+  "owner": {
+    "name": "Jake Van Clief",
+    "url": "https://github.com/RinDig"
+  },
+  "plugins": [
+    {
+      "name": "icm-architect",
+      "source": "./",
+      "description": "Design a process, idea, or body of knowledge into an ICM workspace where folder structure is the agent architecture, or restructure an existing folder, repo, or vault into one.",
+      "category": "productivity",
+      "keywords": [
+        "icm",
+        "interpretable-context-methodology",
+        "agent-skills",
+        "workspace",
+        "folder-structure",
+        "pipeline",
+        "knowledge-bundle"
+      ]
+    }
+  ]
+}

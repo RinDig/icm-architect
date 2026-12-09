@@ -1,0 +1,47 @@
+{
+  "name": "icm-architect",
+  "version": "1.0.0",
+  "description": "Design a process, idea, or body of knowledge into an ICM workspace where folder structure is the agent architecture, or restructure an existing folder, repo, or vault into one.",
+  "author": {
+    "name": "Jake Van Clief",
+    "url": "https://github.com/RinDig"
+  },
+  "homepage": "https://github.com/RinDig/icm-architect",
+  "repository": "https://github.com/RinDig/icm-architect",
+  "license": "MIT",
+  "keywords": [
+    "icm",
+    "interpretable-context-methodology",
+    "agent-skills",
+    "workspace",
+    "folder-structure",
+    "pipeline",
+    "knowledge-bundle",
+    "context-map",
+    "system-map",
+    "agents-md"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "ICM Architect",
+    "shortDescription": "Folder structure as agent architecture",
+    "longDescription": "ICM Architect teaches agents to design Interpretable Context Methodology workspaces: numbered folders for sequence, shelves of same-shaped files, and small catalogs that point down. Use Build mode to scaffold a workspace from how you describe the work, or Restructure mode to audit an existing folder, propose a migration map, then migrate and validate. Forms include Pipeline, Record library, Knowledge bundle (with quote checks against sources), Context map, and System map. Optional stdlib Python tools under scripts/ generate indexes, check links and input paths, verify quotes, and draw an interactive graph. Workspaces enter through AGENTS.md; nothing depends on one vendor.",
+    "developerName": "Jake Van Clief",
+    "category": "Productivity",
+    "capabilities": [
+      "Build ICM workspaces from a described process",
+      "Restructure existing folders into ICM layout",
+      "Validate links, quotes, indexes, and graphs with bundled scripts"
+    ],
+    "websiteURL": "https://github.com/RinDig/icm-architect",
+    "supportURL": "https://github.com/RinDig/icm-architect/issues",
+    "defaultPrompt": [
+      "ICM this process into a workspace",
+      "Restructure this folder as an ICM and propose a migration map",
+      "Build a knowledge bundle from these transcripts with quote checks"
+    ],
+    "brandColor": "#1d4ed8",
+    "composerIcon": "./.codex-plugin/assets/logo.jpg",
+    "logo": "./.codex-plugin/assets/logo.jpg"
+  }
+}
