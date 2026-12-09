@@ -1,0 +1,25 @@
+{
+  "name": "icm-architect",
+  "version": "1.0.0",
+  "description": "Design a process, idea, or body of knowledge into an ICM workspace where folder structure is the agent architecture, or restructure an existing folder, repo, or vault into one.",
+  "author": {
+    "name": "Jake Van Clief",
+    "url": "https://github.com/RinDig"
+  },
+  "homepage": "https://github.com/RinDig/icm-architect",
+  "repository": "https://github.com/RinDig/icm-architect",
+  "license": "MIT",
+  "keywords": [
+    "icm",
+    "interpretable-context-methodology",
+    "agent-skills",
+    "workspace",
+    "folder-structure",
+    "pipeline",
+    "knowledge-bundle",
+    "context-map",
+    "system-map",
+    "agents-md"
+  ],
+  "skills": "./skills/"
+}
