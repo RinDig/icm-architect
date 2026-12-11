@@ -22,6 +22,7 @@ outside sources/raw/ and _meta/, frontmatter included. --show-cuts lists what ev
 import bisect
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 try:
@@ -39,15 +40,20 @@ PAGE_POSITION = re.compile(r"(?:\bpp?\.?|\bpages?)\s*(\d+)(?:\s*[–-]\s*(\d+))?
 PAGE_LINE = re.compile(r"^\s*\[?page\s+(\d+)\]?\s*$", re.I)
 CITATION_LIKE = re.compile(rf"{TIME}|\bpp?\.?\s*\d+|\bpages?\b|§", re.I)
 WORDS_HEADING = re.compile(r"#{1,6}\s*in\s+(their|his|her|the speaker'?s?)\s+words", re.I)
-NEGATION = re.compile(r"\b(never|not|no|none|nothing|nobody|without|cannot|neither|nor|hardly|"
-                      r"cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|wont|wouldnt|shouldnt|couldnt)\b")
+NEGATION = re.compile(
+    r"\b(never|not|no|none|nothing|nobody|without|cannot|neither|nor|hardly|"
+    r"cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|wont|wouldnt|shouldnt|couldnt|"
+    r"nunca|jamás|jamas|nada|nadie|ningún|ningun|ninguno|ninguna|ningunos|ningunas|"
+    r"ni|tampoco|sin|apenas)\b"
+)
 
 problems, warnings, cuts = [], [], []
 
 
 def norm(s):
-    s = s.lower().replace("’", "'").replace("'", "")
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", s)).strip()
+    # shortcut: NEGATION covers English and Spanish; add other languages when needed
+    s = unicodedata.normalize("NFKC", s).lower().replace("’", "'").replace("'", "")
+    return re.sub(r"\s+", " ", re.sub(r"[\W_]+", " ", s)).strip()
 
 
 def secs(t):
@@ -176,6 +182,8 @@ def check_words_sections(rel, body, sources):
 def main():
     args = [a for a in sys.argv[1:] if a != "--show-cuts"]
     root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
+    if not root.is_dir():
+        sys.exit(f"error: directory not found: {root}")
     sources = load_sources(root)
     keep_out = keep_out_patterns(root)
 
