@@ -40,14 +40,18 @@ PAGE_POSITION = re.compile(r"(?:\bpp?\.?|\bpages?)\s*(\d+)(?:\s*[–-]\s*(\d+))?
 PAGE_LINE = re.compile(r"^\s*\[?page\s+(\d+)\]?\s*$", re.I)
 CITATION_LIKE = re.compile(rf"{TIME}|\bpp?\.?\s*\d+|\bpages?\b|§", re.I)
 WORDS_HEADING = re.compile(r"#{1,6}\s*in\s+(their|his|her|the speaker'?s?)\s+words", re.I)
-NEGATION = re.compile(r"\b(never|not|no|none|nothing|nobody|without|cannot|neither|nor|hardly|"
-                      r"cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|wont|wouldnt|shouldnt|couldnt)\b")
+NEGATION = re.compile(
+    r"\b(never|not|no|none|nothing|nobody|without|cannot|neither|nor|hardly|"
+    r"cant|dont|doesnt|didnt|isnt|arent|wasnt|werent|wont|wouldnt|shouldnt|couldnt|"
+    r"nunca|jamás|jamas|nada|nadie|ningún|ningun|ninguno|ninguna|ningunos|ningunas|"
+    r"ni|tampoco|sin|apenas)\b"
+)
 
 problems, warnings, cuts = [], [], []
 
 
 def norm(s):
-    # shortcut: NEGATION stays English-only; add localized negation words when needed
+    # shortcut: NEGATION covers English and Spanish; add other languages when needed
     s = unicodedata.normalize("NFKC", s).lower().replace("’", "'").replace("'", "")
     return re.sub(r"\s+", " ", re.sub(r"[\W_]+", " ", s)).strip()
 

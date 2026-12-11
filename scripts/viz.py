@@ -4,7 +4,7 @@
     python -I _tools/viz.py graph.jsonl [more.jsonl ...] [-o viz.html]
 
 Writes viz.html beside the first graph file unless -o names another path. Standard library only.
-The page loads cytoscape and marked from jsDelivr, so viewing it needs the internet.
+The output HTML is self-contained (inline SVG graph and Markdown renderer) and works offline.
 - A node is a .md file; catalogs and logs (AGENTS.md and its pointers, index.md, _index.md,
   log.md) are left out because they link to everything.
 - Colors follow the frontmatter type, most common type first. The first node shown is the
@@ -60,6 +60,14 @@ def heading_of(path):
     return ""
 
 
+def rel_href(target, base, quote=False):
+    try:
+        rel = Path(os.path.relpath(target, base)).as_posix()
+        return urllib.parse.quote(rel) if quote else rel
+    except ValueError:  # another drive on Windows
+        return target.resolve().as_uri()
+
+
 def main():
     args = sys.argv[1:]
     out = None
@@ -86,7 +94,7 @@ def main():
             tags = [t.strip() for t in (n.get("tags") or "").strip("[]").split(",") if t.strip()]
             nodes.append({"data": {"id": nid, "label": n["title"], "type": n["type"] or "untyped",
                                    "description": n["description"], "tags": tags, "size": 30,
-                                   "resource": Path(os.path.relpath(root / n["node"], out.parent)).as_posix()}})
+                                   "resource": rel_href(root / n["node"], out.parent)}})
 
     edges = set()
     for root, _, items in graphs:
@@ -105,7 +113,7 @@ def main():
             if path in ids:
                 return f"[{label}](/{ids[path]}.md)"
             if path.exists():
-                return f"[{label}]({urllib.parse.quote(Path(os.path.relpath(path, out.parent)).as_posix())})"
+                return f"[{label}]({rel_href(path, out.parent, quote=True)})"
             return m.group(0)
         return LINK.sub(fix, body_of(file))
 
@@ -140,8 +148,6 @@ SHELL = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>OKF Bundle Viewer</title>
-<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 <style>
 * { box-sizing: border-box; }
 body {
@@ -188,7 +194,13 @@ main {
   border-right: 1px solid #e2e8f0;
   min-width: 0;
   position: relative;
+  overflow: hidden;
+  user-select: none;
 }
+#graph svg .dim { opacity: 0.15; }
+#graph svg .g-node { cursor: pointer; }
+#graph svg .g-node.selected circle { stroke: #f59e0b; stroke-width: 3px; }
+#graph svg line.selected { stroke: #f59e0b; stroke-width: 2.5px; }
 #detail {
   flex: 0 0 40%;
   overflow-y: auto;
@@ -273,6 +285,12 @@ hr { border: none; border-top: 1px solid #e2e8f0; margin: 14px 0; }
 #detail-body table { border-collapse: collapse; margin: 8px 0; }
 #detail-body th, #detail-body td {
   border: 1px solid #e2e8f0; padding: 4px 8px; font-size: 12px;
+}
+#detail-body blockquote {
+  border-left: 3px solid #cbd5e1;
+  margin: 8px 0;
+  padding: 2px 12px;
+  color: #475569;
 }
 #detail-body a.internal { color: #2563eb; cursor: pointer; }
 #detail-body a.external { color: #2563eb; }
@@ -362,113 +380,495 @@ window.BUNDLE = __DATA__;
   const nodeIndex = {};
   for (const n of bundle.nodes) nodeIndex[n.data.id] = n.data;
 
-  const cy = cytoscape({
-    container: document.getElementById("graph"),
-    elements: [...bundle.nodes, ...bundle.edges],
-    style: [
-      {
-        selector: "node",
-        style: {
-          "background-color": "data(color)",
-          "label": "data(label)",
-          "color": "#0f172a",
-          "font-size": 11,
-          "text-valign": "bottom",
-          "text-margin-y": 4,
-          "text-wrap": "wrap",
-          "text-max-width": 120,
-          "width": "data(size)",
-          "height": "data(size)",
-          "border-width": 1,
-          "border-color": "#0f172a",
-        },
-      },
-      {
-        selector: "node:selected",
-        style: {
-          "border-width": 3,
-          "border-color": "#f59e0b",
-        },
-      },
-      {
-        selector: "edge",
-        style: {
-          "width": 1.5,
-          "line-color": "#cbd5e1",
-          "target-arrow-color": "#cbd5e1",
-          "target-arrow-shape": "triangle",
-          "curve-style": "bezier",
-          "arrow-scale": 0.9,
-        },
-      },
-      {
-        selector: "edge:selected",
-        style: {
-          "line-color": "#f59e0b",
-          "target-arrow-color": "#f59e0b",
-          "width": 2.5,
-        },
-      },
-      {
-        selector: ".dim",
-        style: { "opacity": 0.15 },
-      },
-    ],
-    layout: { name: "cose", animate: false, padding: 30 },
-    wheelSensitivity: 0.2,
-  });
+  // Minimal self-contained Markdown renderer (HTML-escaped first)
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
 
-  cy.on("tap", "node", (evt) => showDetail(evt.target.id()));
-  cy.on("tap", (evt) => {
-    if (evt.target === cy) clearSelection();
-  });
+  function inlineMd(text) {
+    const codes = [];
+    let t = String(text).replace(/`([^`]+)`/g, (_, c) => {
+      codes.push(c);
+      return "\uE000" + (codes.length - 1) + "\uE001";
+    });
+    t = esc(t);
+    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, lbl, rawUrl) => {
+      const clean = rawUrl.replace(/&amp;/g, "&");
+      if (/^(?:javascript|data|vbscript):/i.test(clean)) return lbl;
+      return `<a href="${esc(clean)}">${lbl}</a>`;
+    });
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    t = t.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+    t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    return t.replace(/\uE000(\d+)\uE001/g, (_, idx) => `<code>${esc(codes[Number(idx)])}</code>`);
+  }
 
-  document.getElementById("layout").addEventListener("change", (e) => {
-    cy.layout({ name: e.target.value, animate: false, padding: 30 }).run();
-  });
+  function splitTableRow(line) {
+    let s = line.trim();
+    if (s.startsWith("|")) s = s.slice(1);
+    if (s.endsWith("|")) s = s.slice(0, -1);
+    return s.split("|").map((c) => c.trim());
+  }
 
-  document.getElementById("reset").addEventListener("click", () => {
-    cy.fit(null, 30);
-    clearSelection();
-  });
+  function renderMarkdown(md) {
+    const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let i = 0;
+    const isTableSep = (s) => /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(s || "");
+    const isBlockStart = (idx) => {
+      const s = lines[idx] || "";
+      return (
+        !s.trim() ||
+        /^(\s*)(`{3,}|~{3,})/.test(s) ||
+        /^(#{1,6})\s+/.test(s) ||
+        /^\s*(?:[-*_]\s*){3,}$/.test(s) ||
+        /^\s*>\s?/.test(s) ||
+        /^\s*(?:[-*+]|\d+\.)\s+/.test(s) ||
+        (s.includes("|") && isTableSep(lines[idx + 1]))
+      );
+    };
 
-  document.getElementById("search").addEventListener("input", (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    if (!q) {
-      cy.elements().removeClass("dim");
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim()) {
+        i++;
+        continue;
+      }
+      const fence = line.match(/^(\s*)(`{3,}|~{3,})/);
+      if (fence) {
+        const mark = fence[2].slice(0, 3);
+        const buf = [];
+        i++;
+        while (i < lines.length && !lines[i].trimStart().startsWith(mark)) {
+          buf.push(lines[i++]);
+        }
+        if (i < lines.length) i++;
+        out.push(`<pre><code>${esc(buf.join("\n"))}</code></pre>`);
+        continue;
+      }
+      const h = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
+      if (h) {
+        out.push(`<h${h[1].length}>${inlineMd(h[2])}</h${h[1].length}>`);
+        i++;
+        continue;
+      }
+      if (/^\s*(?:[-*_]\s*){3,}$/.test(line)) {
+        out.push("<hr>");
+        i++;
+        continue;
+      }
+      if (line.includes("|") && isTableSep(lines[i + 1])) {
+        const head = splitTableRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+          rows.push(splitTableRow(lines[i++]));
+        }
+        const ths = head.map((c) => `<th>${inlineMd(c)}</th>`).join("");
+        const trs = rows
+          .map((r) => `<tr>${head.map((_, idx) => `<td>${inlineMd(r[idx] || "")}</td>`).join("")}</tr>`)
+          .join("");
+        out.push(`<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
+        continue;
+      }
+      if (/^\s*>\s?/.test(line)) {
+        const q = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+          q.push(lines[i++].replace(/^\s*>\s?/, ""));
+        }
+        out.push(`<blockquote>${renderMarkdown(q.join("\n"))}</blockquote>`);
+        continue;
+      }
+      if (/^\s*[-*+]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+          items.push(`<li>${inlineMd(lines[i++].replace(/^\s*[-*+]\s+/, ""))}</li>`);
+        }
+        out.push(`<ul>${items.join("")}</ul>`);
+        continue;
+      }
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          items.push(`<li>${inlineMd(lines[i++].replace(/^\s*\d+\.\s+/, ""))}</li>`);
+        }
+        out.push(`<ol>${items.join("")}</ol>`);
+        continue;
+      }
+      const p = [line.trim()];
+      i++;
+      while (i < lines.length && !isBlockStart(i)) {
+        p.push(lines[i++].trim());
+      }
+      out.push(`<p>${inlineMd(p.join(" "))}</p>`);
+    }
+    return out.join("\n");
+  }
+
+  // Self-contained interactive SVG graph viewer
+  const NS = "http://www.w3.org/2000/svg";
+  const graphEl = document.getElementById("graph");
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", "100%");
+  svg.setAttribute("height", "100%");
+  svg.style.display = "block";
+  svg.style.cursor = "grab";
+
+  const defs = document.createElementNS(NS, "defs");
+  defs.innerHTML =
+    '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">' +
+    '<path d="M 0 1 L 10 5 L 0 9 z" fill="#cbd5e1"></path></marker>';
+  svg.appendChild(defs);
+
+  const vp = document.createElementNS(NS, "g");
+  const edgesLayer = document.createElementNS(NS, "g");
+  const nodesLayer = document.createElementNS(NS, "g");
+  vp.appendChild(edgesLayer);
+  vp.appendChild(nodesLayer);
+  svg.appendChild(vp);
+  graphEl.appendChild(svg);
+
+  const pos = {};
+  const degree = {};
+  const adj = {};
+  for (const n of bundle.nodes) {
+    pos[n.data.id] = { x: 0, y: 0 };
+    degree[n.data.id] = 0;
+    adj[n.data.id] = [];
+  }
+  for (const e of bundle.edges) {
+    const { source, target } = e.data;
+    if (pos[source] && pos[target]) {
+      degree[source]++;
+      degree[target]++;
+      adj[source].push(target);
+      adj[target].push(source);
+    }
+  }
+
+  const nodeEls = {};
+  const edgeEls = [];
+
+  for (const e of bundle.edges) {
+    const { source, target } = e.data;
+    if (!pos[source] || !pos[target]) continue;
+    const line = document.createElementNS(NS, "line");
+    line.setAttribute("stroke", "#cbd5e1");
+    line.setAttribute("stroke-width", "1.5");
+    line.setAttribute("marker-end", "url(#arrow)");
+    edgesLayer.appendChild(line);
+    edgeEls.push({ el: line, source, target });
+  }
+
+  for (const n of bundle.nodes) {
+    const d = n.data;
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "g-node");
+    g.dataset.id = d.id;
+
+    const title = document.createElementNS(NS, "title");
+    title.textContent = `${d.label} (${d.id})`;
+    g.appendChild(title);
+
+    const c = document.createElementNS(NS, "circle");
+    c.setAttribute("r", String(d.size / 2));
+    c.setAttribute("fill", d.color);
+    c.setAttribute("stroke", "#0f172a");
+    c.setAttribute("stroke-width", "1");
+    g.appendChild(c);
+
+    const txt = document.createElementNS(NS, "text");
+    txt.setAttribute("y", String(d.size / 2 + 13));
+    txt.setAttribute("text-anchor", "middle");
+    txt.setAttribute("font-size", "11");
+    txt.setAttribute("fill", "#0f172a");
+    const shortLabel = (d.label || d.id).length > 26 ? (d.label || d.id).slice(0, 25) + "…" : (d.label || d.id);
+    txt.textContent = shortLabel;
+    g.appendChild(txt);
+
+    nodesLayer.appendChild(g);
+    nodeEls[d.id] = g;
+  }
+
+  let tx = 0, ty = 0, scale = 1;
+  function updateViewport() {
+    vp.setAttribute("transform", `translate(${tx},${ty}) scale(${scale})`);
+  }
+
+  function updatePositions() {
+    for (const n of bundle.nodes) {
+      const id = n.data.id;
+      const p = pos[id];
+      nodeEls[id].setAttribute("transform", `translate(${p.x},${p.y})`);
+    }
+    for (const e of edgeEls) {
+      const a = pos[e.source];
+      const b = pos[e.target];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const rSrc = (nodeIndex[e.source]?.size || 20) / 2;
+      const rTgt = (nodeIndex[e.target]?.size || 20) / 2 + 2;
+      const x1 = dist > rSrc + rTgt ? a.x + (dx / dist) * rSrc : a.x;
+      const y1 = dist > rSrc + rTgt ? a.y + (dy / dist) * rSrc : a.y;
+      const x2 = dist > rSrc + rTgt ? b.x - (dx / dist) * rTgt : b.x;
+      const y2 = dist > rSrc + rTgt ? b.y - (dy / dist) * rTgt : b.y;
+      e.el.setAttribute("x1", String(x1));
+      e.el.setAttribute("y1", String(y1));
+      e.el.setAttribute("x2", String(x2));
+      e.el.setAttribute("y2", String(y2));
+    }
+  }
+
+  function computeLayout(name) {
+    const ids = bundle.nodes.map((n) => n.data.id);
+    const N = ids.length;
+    if (!N) return;
+    if (N === 1) {
+      pos[ids[0]] = { x: 0, y: 0 };
+      updatePositions();
       return;
     }
-    cy.nodes().forEach((n) => {
-      const d = n.data();
+    if (name === "circle") {
+      const R = Math.max(90, N * 22);
+      ids.forEach((id, idx) => {
+        const ang = (2 * Math.PI * idx) / N - Math.PI / 2;
+        pos[id] = { x: R * Math.cos(ang), y: R * Math.sin(ang) };
+      });
+    } else if (name === "grid") {
+      const cols = Math.ceil(Math.sqrt(N));
+      ids.forEach((id, idx) => {
+        pos[id] = { x: (idx % cols) * 145, y: Math.floor(idx / cols) * 115 };
+      });
+    } else if (name === "concentric") {
+      const sorted = [...ids].sort((a, b) => degree[b] - degree[a]);
+      pos[sorted[0]] = { x: 0, y: 0 };
+      let idx = 1, ring = 1;
+      while (idx < N) {
+        const cap = Math.min(N - idx, ring * 6);
+        const R = ring * 120;
+        for (let k = 0; k < cap; k++) {
+          const ang = (2 * Math.PI * k) / cap - Math.PI / 2;
+          pos[sorted[idx++]] = { x: R * Math.cos(ang), y: R * Math.sin(ang) };
+        }
+        ring++;
+      }
+    } else if (name === "breadthfirst") {
+      const start = pos[bundle.root] ? bundle.root : ids[0];
+      const seen = new Set([start]);
+      const layers = [];
+      let queue = [start];
+      while (queue.length) {
+        layers.push(queue);
+        const next = [];
+        for (const u of queue) {
+          for (const v of adj[u] || []) {
+            if (!seen.has(v)) {
+              seen.add(v);
+              next.push(v);
+            }
+          }
+        }
+        queue = next;
+      }
+      const rest = ids.filter((id) => !seen.has(id));
+      if (rest.length) layers.push(rest);
+      layers.forEach((row, rIdx) => {
+        const offset = ((row.length - 1) * 140) / 2;
+        row.forEach((id, cIdx) => {
+          pos[id] = { x: cIdx * 140 - offset, y: rIdx * 120 };
+        });
+      });
+    } else {
+      // Deterministic spring-repulsion force layout ("cose")
+      const R = Math.max(90, Math.sqrt(N) * 70);
+      ids.forEach((id, idx) => {
+        const ang = (2 * Math.PI * idx) / N;
+        pos[id] = { x: R * Math.cos(ang), y: R * Math.sin(ang) };
+      });
+      for (let iter = 0; iter < 140; iter++) {
+        const disp = {};
+        for (const id of ids) disp[id] = { x: 0, y: 0 };
+        const temp = Math.max(2, 32 * (1 - iter / 140));
+        for (let a = 0; a < N; a++) {
+          for (let b = a + 1; b < N; b++) {
+            const u = ids[a], v = ids[b];
+            const dx = pos[u].x - pos[v].x;
+            const dy = pos[u].y - pos[v].y;
+            const d2 = dx * dx + dy * dy + 1;
+            const d = Math.sqrt(d2);
+            const f = 11000 / d2;
+            const fx = (dx / d) * f;
+            const fy = (dy / d) * f;
+            disp[u].x += fx;
+            disp[u].y += fy;
+            disp[v].x -= fx;
+            disp[v].y -= fy;
+          }
+        }
+        for (const e of edgeEls) {
+          const u = e.source, v = e.target;
+          const dx = pos[v].x - pos[u].x;
+          const dy = pos[v].y - pos[u].y;
+          const d = Math.hypot(dx, dy) || 1;
+          const f = (d - 125) * 0.05;
+          const fx = (dx / d) * f;
+          const fy = (dy / d) * f;
+          disp[u].x += fx;
+          disp[u].y += fy;
+          disp[v].x -= fx;
+          disp[v].y -= fy;
+        }
+        for (const id of ids) {
+          disp[id].x -= pos[id].x * 0.012;
+          disp[id].y -= pos[id].y * 0.012;
+          const m = Math.hypot(disp[id].x, disp[id].y) || 1;
+          const step = Math.min(m, temp);
+          pos[id].x += (disp[id].x / m) * step;
+          pos[id].y += (disp[id].y / m) * step;
+        }
+      }
+    }
+    updatePositions();
+  }
+
+  function fitView() {
+    const ids = bundle.nodes.map((n) => n.data.id);
+    if (!ids.length) return;
+    const rect = graphEl.getBoundingClientRect();
+    const W = rect.width || 720;
+    const H = rect.height || 540;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const id of ids) {
+      const p = pos[id];
+      minX = Math.min(minX, p.x - 50);
+      minY = Math.min(minY, p.y - 35);
+      maxX = Math.max(maxX, p.x + 50);
+      maxY = Math.max(maxY, p.y + 45);
+    }
+    const bw = Math.max(1, maxX - minX);
+    const bh = Math.max(1, maxY - minY);
+    scale = Math.max(0.2, Math.min(1.6, Math.min((W - 60) / bw, (H - 60) / bh)));
+    tx = W / 2 - ((minX + maxX) / 2) * scale;
+    ty = H / 2 - ((minY + maxY) / 2) * scale;
+    updateViewport();
+  }
+
+  function centerOnNode(id) {
+    const p = pos[id];
+    if (!p) return;
+    const rect = graphEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    scale = Math.max(scale, 1.0);
+    tx = rect.width / 2 - p.x * scale;
+    ty = rect.height / 2 - p.y * scale;
+    updateViewport();
+  }
+
+  // Pan, zoom, and node dragging
+  let dragState = null;
+  svg.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    const nodeG = e.target.closest(".g-node");
+    dragState = {
+      id: nodeG ? nodeG.dataset.id : null,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: false,
+    };
+    if (!dragState.id) svg.style.cursor = "grabbing";
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!dragState) return;
+    const dx = e.clientX - dragState.lastX;
+    const dy = e.clientY - dragState.lastY;
+    if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 3) {
+      dragState.moved = true;
+    }
+    dragState.lastX = e.clientX;
+    dragState.lastY = e.clientY;
+    if (dragState.id) {
+      pos[dragState.id].x += dx / scale;
+      pos[dragState.id].y += dy / scale;
+      updatePositions();
+    } else {
+      tx += dx;
+      ty += dy;
+      updateViewport();
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (!dragState) return;
+    const st = dragState;
+    dragState = null;
+    svg.style.cursor = "grab";
+    if (!st.moved) {
+      if (st.id) showDetail(st.id);
+      else clearSelection();
+    }
+  });
+
+  svg.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const next = Math.max(0.15, Math.min(4, scale * factor));
+      tx = mx - (mx - tx) * (next / scale);
+      ty = my - (my - ty) * (next / scale);
+      scale = next;
+      updateViewport();
+    },
+    { passive: false }
+  );
+
+  function applyFilters() {
+    const q = document.getElementById("search").value.trim().toLowerCase();
+    const t = document.getElementById("filter-type").value;
+    const dimmed = new Set();
+    for (const n of bundle.nodes) {
+      const d = n.data;
       const hay =
         (d.label || "").toLowerCase() + " " +
         d.id.toLowerCase() + " " +
         (d.tags || []).join(" ").toLowerCase();
-      n.toggleClass("dim", !hay.includes(q));
-    });
-    cy.edges().forEach((edge) => {
-      const src = edge.source();
-      const tgt = edge.target();
-      edge.toggleClass("dim", src.hasClass("dim") || tgt.hasClass("dim"));
-    });
+      const matchQ = !q || hay.includes(q);
+      const matchT = !t || d.type === t;
+      const isDim = !(matchQ && matchT);
+      nodeEls[d.id].classList.toggle("dim", isDim);
+      if (isDim) dimmed.add(d.id);
+    }
+    for (const e of edgeEls) {
+      e.el.classList.toggle("dim", dimmed.has(e.source) || dimmed.has(e.target));
+    }
+  }
+
+  document.getElementById("layout").addEventListener("change", (e) => {
+    computeLayout(e.target.value);
+    fitView();
   });
 
-  document.getElementById("filter-type").addEventListener("change", (e) => {
-    const t = e.target.value;
-    if (!t) {
-      cy.elements().removeClass("dim");
-      return;
-    }
-    cy.nodes().forEach((n) => {
-      n.toggleClass("dim", n.data("type") !== t);
-    });
-    cy.edges().forEach((edge) => {
-      edge.toggleClass("dim", edge.source().hasClass("dim") || edge.target().hasClass("dim"));
-    });
+  document.getElementById("reset").addEventListener("click", () => {
+    fitView();
+    clearSelection();
   });
+
+  document.getElementById("search").addEventListener("input", applyFilters);
+  document.getElementById("filter-type").addEventListener("change", applyFilters);
 
   function clearSelection() {
-    cy.elements().unselect();
+    for (const g of Object.values(nodeEls)) g.classList.remove("selected");
     document.getElementById("detail-empty").hidden = false;
     document.getElementById("detail-content").hidden = true;
   }
@@ -476,9 +876,9 @@ window.BUNDLE = __DATA__;
   function showDetail(conceptId) {
     const data = nodeIndex[conceptId];
     if (!data) return;
-    cy.elements().unselect();
-    const node = cy.getElementById(conceptId);
-    if (node) node.select();
+    for (const [id, g] of Object.entries(nodeEls)) {
+      g.classList.toggle("selected", id === conceptId);
+    }
 
     document.getElementById("detail-empty").hidden = true;
     const content = document.getElementById("detail-content");
@@ -520,9 +920,8 @@ window.BUNDLE = __DATA__;
     }
 
     const body = bundle.bodies[conceptId] || "";
-    const html = marked.parse(body, { breaks: false, gfm: true });
     const bodyEl = document.getElementById("detail-body");
-    bodyEl.innerHTML = html;
+    bodyEl.innerHTML = renderMarkdown(body);
     rewriteInternalLinks(bodyEl);
 
     const bl = backlinks[conceptId] || [];
@@ -548,7 +947,7 @@ window.BUNDLE = __DATA__;
       blSection.hidden = true;
     }
 
-    cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), 1.0) }, { duration: 200 });
+    centerOnNode(conceptId);
   }
 
   function rewriteInternalLinks(root) {
@@ -572,6 +971,9 @@ window.BUNDLE = __DATA__;
       a.setAttribute("rel", "noopener");
     });
   }
+
+  computeLayout("cose");
+  fitView();
 
   // Show the most-linked node first
   const initial =
