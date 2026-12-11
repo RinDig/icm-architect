@@ -44,5 +44,6 @@ Then ask your agent to "ICM this", "structure this for agents", or "build me a w
 - `references/`: the detail, read only when a step needs it.
 - `assets/templates/`: blank starters a workspace copies.
 - `scripts/`: optional standard-library Python 3 that a workspace copies into `_tools/`. They check that links and input paths resolve, draw a workspace (or several) as one interactive graph, generate indexes, and check quotes against their sources. An agent without a shell can skip them.
+- `tests/`: standard-library unit tests for `scripts/` (`python -I -m unittest discover -s tests`).
 
 MIT licensed, like the protocol it serves.

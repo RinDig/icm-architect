@@ -5,8 +5,8 @@ Copy to _tools/ in a workspace and run from anywhere:
     python -I _tools/links.py [ROOT] [--skip FOLDER ...] [--graph FILE]
 ROOT defaults to the folder that holds _tools/. Standard library only.
 
-Checks every .md file outside dot-folders, node_modules/, _archive/, _templates/, raw/ and any
-folder named with --skip:
+Checks every .md file outside dot-folders, .gitignore paths (when git is available), node_modules/,
+_archive/, _templates/, templates/, raw/ and any folder named with --skip:
   - markdown links [text](path), .md paths in consumes: / produces: frontmatter, and import
     lines such as @AGENTS.md (the one-line pointers CLAUDE.md and GEMINI.md hold).
     Web links, #anchors, {placeholders} and [[wikilinks]] are not checked.
@@ -22,6 +22,7 @@ viz.py draws it.
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.parse
 from pathlib import Path
@@ -31,7 +32,7 @@ try:
 except Exception:
     pass
 
-SKIP = {"node_modules", "_archive", "_templates", "raw"}
+SKIP = {"node_modules", "_archive", "_templates", "templates", "raw"}
 LINK = re.compile(r"\[[^\]]*\]\((<[^>]+>|[^)\s]+)\)")
 TICK = re.compile(r"`([^`\s]+)`")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -80,6 +81,25 @@ def looks_like_path(s):
     return "/" in s or bool(re.search(r"\.\w{1,5}$", s))
 
 
+def filter_gitignored(root, files):
+    if not files:
+        return files
+    rels = [f.relative_to(root).as_posix() for f in files]
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(root), "check-ignore", "--stdin", "-z"],
+            input=("\0".join(rels) + "\0").encode("utf-8"),
+            capture_output=True,
+        )
+    except OSError:
+        # shortcut: requires git on PATH and a git repo to honor .gitignore; add a parser if non-git folders need it
+        return files
+    if r.returncode != 0:
+        return files
+    ignored = set(r.stdout.decode("utf-8", errors="replace").split("\0"))
+    return [f for f, rel in zip(files, rels) if rel not in ignored]
+
+
 def main():
     args, skip, graph_out = sys.argv[1:], set(SKIP), None
     while "--skip" in args:
@@ -91,9 +111,12 @@ def main():
         graph_out = Path(args[i + 1]).resolve()
         del args[i:i + 2]
     root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
+    if not root.is_dir():
+        sys.exit(f"error: directory not found: {root}")
 
     files = sorted(f for f in root.rglob("*.md")
                    if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]))
+    files = filter_gitignored(root, files)
     broken, nodes, edges, checked = [], [], [], 0
 
     def link(f, rel, target):

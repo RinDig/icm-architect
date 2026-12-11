@@ -22,6 +22,7 @@ outside sources/raw/ and _meta/, frontmatter included. --show-cuts lists what ev
 import bisect
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 try:
@@ -46,8 +47,9 @@ problems, warnings, cuts = [], [], []
 
 
 def norm(s):
-    s = s.lower().replace("’", "'").replace("'", "")
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", s)).strip()
+    # shortcut: NEGATION stays English-only; add localized negation words when needed
+    s = unicodedata.normalize("NFKC", s).lower().replace("’", "'").replace("'", "")
+    return re.sub(r"\s+", " ", re.sub(r"[\W_]+", " ", s)).strip()
 
 
 def secs(t):
@@ -176,6 +178,8 @@ def check_words_sections(rel, body, sources):
 def main():
     args = [a for a in sys.argv[1:] if a != "--show-cuts"]
     root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
+    if not root.is_dir():
+        sys.exit(f"error: directory not found: {root}")
     sources = load_sources(root)
     keep_out = keep_out_patterns(root)
 
