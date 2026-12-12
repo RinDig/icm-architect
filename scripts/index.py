@@ -68,7 +68,8 @@ def main():
             if field(front, "status"):
                 line += f" ({field(front, 'status')})"
             lines.append(line)
-        (folder / "_index.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        with (folder / "_index.md").open("w", encoding="utf-8", newline="\n") as out:
+            out.write("\n".join(lines) + "\n")
         print(f"wrote {folder.as_posix()}/_index.md: {len(lines) - 3} notes")
 
 
