@@ -2,7 +2,7 @@
 
 Each form is a recipe over the three primitives in SKILL.md: sequence, shelf, catalog. What changes is the repeating unit and what the structure optimizes for. All of them are drawn from production workspaces, not theory. The table that picks one lives in SKILL.md (Build mode, step 2).
 
-Contents: 1 Pipeline · 2 Record library · 3 Knowledge bundle · 4 Context map · 5 System map
+Contents: 1 Pipeline · 2 Record library · 3 Knowledge bundle · 4 Context map · 5 System map · 6 Decision tree
 
 ## 1. Pipeline — the production line
 
@@ -118,3 +118,32 @@ workspace/
 ## 5. System map — a body of work as an edit graph
 
 The subject is a tree someone will change: a repository, a markdown vault, or both. Nouns become object cards, verbs become process cards, and `effects/` is an index into them, so a later agent can answer "what is this" and "what else moves" without slurping the tree. Its audit pipeline, card sections and walk test: [system-map.md](system-map.md).
+
+## 6. Decision tree — the next step depends on the result
+
+The same process takes different routes: a check passes or fails, a person or model answers a question, and the answer chooses what happens next. The nodes are still folders and markdown; branching lives in frontmatter, and one standard-library walker follows it.
+
+```
+workspace/
+├─ AGENTS.md               entry: what the tree is and how to run it
+├─ CONTEXT.md              catalog: type: tree, start: nodes/01_...
+├─ _tools/walk.py          the one script this form needs
+├─ _templates/
+│  └─ decision-node.md     a new node is a copy
+├─ nodes/                  the shelf: one folder per node
+│  ├─ 01_triage/           step: command + on_pass / on_fail
+│  ├─ 02_review/           judgment: question + options + answer.md
+│  ├─ 03_fix/              step
+│  └─ 04_done/             leaf
+└─ gaps/                   uncovered stops, counted by node and reason
+```
+
+**Defining moves:**
+- One folder per node with its own `CONTEXT.md`; the frontmatter says `step`, `judgment`, `leaf`, or `subtree`. A step runs a command and its exit code picks `on_pass` / `on_fail`; a judgment writes its answer to a file before the branch is followed; a subtree calls another tree and returns to the caller's `next`.
+- `python -I _tools/walk.py check .` is the walk test as a script: every branch target exists, every node has a contract and a check, no orphan nodes, no missing fields. `python -I _tools/walk.py .` walks it.
+- State is on disk: an existing `check.md` (first line `pass` or `fail: <why>`) or `answer.md` is what lets a stopped walk resume. The walker's exit code names why it stopped, so it can run unattended.
+- A stop the tree does not cover writes a `gaps/` file instead of improvising. Recurring gaps are counted and become change requests for the tree; a person still approves the change.
+
+**Watch for:** building a tree for a process that always takes the same route (that is a Pipeline); branch targets resolved from the wrong base folder; judgments whose options do not cover real answers; a subtree that hides its child's stop; gaps used as prompts instead of fixed in the tree.
+
+Full node schema, exit codes and gap loop: [decision-tree.md](decision-tree.md).
