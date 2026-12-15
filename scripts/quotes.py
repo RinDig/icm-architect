@@ -126,6 +126,8 @@ def check_quote(text, key, position, sources):
         if not m:
             return "the citation has no page", None, []
         first, last = int(m.group(1)), int(m.group(2) or m.group(1))
+        if first > last:
+            return "the page range ends before it starts", None, []
         absent = [n for n in range(first, last + 1) if n not in data]
         if absent:
             return f"page {absent[0]} is not in the source", None, []
@@ -135,6 +137,8 @@ def check_quote(text, key, position, sources):
     if not m:
         return "the citation has no timestamp", None, []
     start, end = secs(m.group(1)), secs(m.group(2) or m.group(1))
+    if start > end:
+        return "the timestamp range ends before it starts", None, []
     times = [t for t, _ in data]
     lo, hi = bisect.bisect_right(times, start) - 1, bisect.bisect_right(times, end) - 1
     wide = " ".join(p for _, p in data[max(0, lo - 1): hi + 2])

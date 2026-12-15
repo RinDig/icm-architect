@@ -64,7 +64,7 @@ Stop after each slice. A person reads the output before the next slice starts. T
 
 ## What the tools enforce
 
-`quotes.py` fails on a quote not found near its cited position or on its cited page; a citation with no timestamp or page; an unknown source key; a bullet under "In their words" with no cited quote; a cut that drops a negation or leaves a piece too short to verify; and a keep-out phrase anywhere outside `sources/raw/` and `_meta/` (frontmatter, indexes and entry files included). It warns on a quote found in a neighboring paragraph and on eight or more quoted words with no citation. `links.py` fails on any link that does not resolve.
+`quotes.py` fails on a quote not found near its cited position or on its cited page; a citation with no timestamp or page; a range that ends before it starts; an unknown source key; a bullet under "In their words" with no cited quote; a cut that drops a negation or leaves a piece too short to verify; and a keep-out phrase anywhere outside `sources/raw/` and `_meta/` (frontmatter, indexes and entry files included). It warns on a quote found in a neighboring paragraph and on eight or more quoted words with no citation. `links.py` fails on any link that does not resolve.
 
 A script can prove a quote is in the source. It cannot prove a paraphrase is fair, or that a synonym of a kept-out phrase is absent; that is what the reviewer's three notes are for.
 
