@@ -103,7 +103,7 @@ def main():
                 return m.group(0)
             path = (file.parent / urllib.parse.unquote(raw.split("#")[0])).resolve()
             if path in ids:
-                return f"[{label}](/{ids[path]}.md)"
+                return f"[{label}](/{urllib.parse.quote(ids[path])}.md)"  # the page decodes it back to the id
             if path.exists():
                 return f"[{label}]({urllib.parse.quote(Path(os.path.relpath(path, out.parent)).as_posix())})"
             return m.group(0)
@@ -556,7 +556,10 @@ window.BUNDLE = __DATA__;
       const href = a.getAttribute("href");
       if (!href) return;
       if (href.startsWith("/") && href.endsWith(".md")) {
-        const target = href.slice(1, -3);
+        let target = null;
+        try {
+          target = decodeURIComponent(href.slice(1, -3));
+        } catch (e) {}  // a hand-written link may hold a stray %
         if (nodeIndex[target]) {
           a.className = "internal";
           a.setAttribute("href", "javascript:void(0)");
