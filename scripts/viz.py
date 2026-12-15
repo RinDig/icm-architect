@@ -65,6 +65,9 @@ def main():
     out = None
     if "-o" in args:
         i = args.index("-o")
+        if i + 1 >= len(args):
+            print(__doc__, file=sys.stderr)
+            sys.exit(2)
         out = Path(args[i + 1]).resolve()
         del args[i:i + 2]
     if not args:
@@ -131,7 +134,8 @@ def main():
               "root": max(degree, key=degree.get) if degree else (nodes[0]["data"]["id"] if nodes else "")}
     data = json.dumps(bundle, ensure_ascii=False).replace("</", "<\\/")
     html = SHELL.replace("__NAME__", json.dumps(" + ".join(names))).replace("__DATA__", data)
-    out.write_text(html, encoding="utf-8", newline="\n")
+    with out.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(html)
     print(f"wrote {out.name}: {len(nodes)} nodes, {len(edges)} edges")
 
 

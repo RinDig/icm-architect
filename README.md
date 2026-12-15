@@ -45,4 +45,15 @@ Then ask your agent to "ICM this", "structure this for agents", or "build me a w
 - `assets/templates/`: blank starters a workspace copies.
 - `scripts/`: optional standard-library Python 3 that a workspace copies into `_tools/`. They check that links and input paths resolve, draw a workspace (or several) as one interactive graph, generate indexes, and check quotes against their sources. An agent without a shell can skip them.
 
+## Contributing
+
+Run the checks before opening a pull request:
+
+```sh
+python3 -m py_compile scripts/*.py
+python3 -I -m unittest discover -s tests -v
+```
+
+CI must be green on Python 3.9, 3.11 and 3.13; see [CONTRIBUTING.md](CONTRIBUTING.md) for the rest.
+
 MIT licensed, like the protocol it serves.

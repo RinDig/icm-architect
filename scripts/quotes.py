@@ -46,8 +46,9 @@ problems, warnings, cuts = [], [], []
 
 
 def norm(s):
-    s = s.lower().replace("’", "'").replace("'", "")
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", s)).strip()
+    # Keep the letters of every script, and casefold so comparison is case-insensitive.
+    s = s.casefold().replace("’", "'").replace("'", "")
+    return re.sub(r"\s+", " ", re.sub(r"[\W_]+", " ", s)).strip()
 
 
 def secs(t):
@@ -114,7 +115,13 @@ def load_sources(root):
 
 def check_quote(text, key, position, sources):
     """Return (error or None, warning or None, cut gaps)."""
-    pieces = [norm(p) for p in re.split(r"\.\.\.|…", text) if norm(p)]
+    parts = re.split(r"\.\.\.|…", text)
+    pieces = [norm(p) for p in parts]
+    if not any(pieces):
+        return "no words left to check", None, []
+    if len(parts) > 1 and any(not p for p in pieces):
+        return "a piece of a cut quote is too short to verify", None, []
+    pieces = [p for p in pieces if p]
     if len(pieces) > 1 and any(len(p.split()) < 2 for p in pieces):
         return "a piece of a cut quote is too short to verify", None, []
     kind, data = sources[key]

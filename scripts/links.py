@@ -19,6 +19,7 @@ Fenced code blocks are skipped.
 to FILE), then each file (path, type, title, description, tags) and each link between .md files.
 viz.py draws it.
 """
+import argparse
 import json
 import os
 import re
@@ -81,16 +82,24 @@ def looks_like_path(s):
 
 
 def main():
-    args, skip, graph_out = sys.argv[1:], set(SKIP), None
-    while "--skip" in args:
-        i = args.index("--skip")
-        skip.add(args[i + 1])
-        del args[i:i + 2]
-    if "--graph" in args:
-        i = args.index("--graph")
-        graph_out = Path(args[i + 1]).resolve()
-        del args[i:i + 2]
-    root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(
+        usage="%(prog)s [ROOT] [--skip FOLDER ...] [--graph FILE]",
+        description="Check that relative links and Inputs paths resolve.")
+    parser.add_argument("root", nargs="?", metavar="ROOT",
+                        help="folder to scan; defaults to the folder that holds _tools/")
+    parser.add_argument("--skip", action="append", default=[], metavar="FOLDER",
+                        help="folder name to skip (may be repeated)")
+    parser.add_argument("--graph", metavar="FILE",
+                        help="write the walked graph to FILE, one JSON object per line")
+    opts = parser.parse_args()
+    skip, graph_out = set(SKIP), (Path(opts.graph).resolve() if opts.graph else None)
+    skip.update(opts.skip)
+    if opts.root is None:
+        root = Path(__file__).resolve().parent.parent
+    else:
+        root = Path(opts.root).resolve()
+        if not root.is_dir():
+            parser.error(f"ROOT is not an existing directory: {opts.root}")
 
     files = sorted(f for f in root.rglob("*.md")
                    if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]))
@@ -123,7 +132,6 @@ def main():
             if h:
                 in_inputs = h.group(2).strip().lower() == "inputs"
                 title = title or (h.group(2) if h.group(1) == "#" else "")
-                continue
             imp = IMPORT.match(line.strip())
             if imp and not re.match(r"^(~|/|[A-Za-z]:)", imp.group(1)):  # home or absolute paths aren't the tree's
                 link(f, rel, imp.group(1))
