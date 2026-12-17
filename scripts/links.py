@@ -6,7 +6,8 @@ Copy to _tools/ in a workspace and run from anywhere:
 ROOT defaults to the folder that holds _tools/. Standard library only.
 
 Checks every .md file outside dot-folders, node_modules/, _archive/, _templates/, raw/ and any
-folder named with --skip:
+folder named with --skip. A Markdown file that resolves outside ROOT through a symlink is listed
+and not read. The checks:
   - markdown links [text](path), .md paths in consumes: / produces: frontmatter, and import
     lines such as @AGENTS.md (the one-line pointers CLAUDE.md and GEMINI.md hold).
     Web links, #anchors, {placeholders} and [[wikilinks]] are not checked.
@@ -94,6 +95,10 @@ def main():
 
     files = sorted(f for f in root.rglob("*.md")
                    if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]))
+    # A Markdown symlink that resolves outside ROOT is reported, never read: its body would
+    # otherwise reach the output and, through --graph, a viz.html that embeds note bodies.
+    outside = [f for f in files if not f.resolve().is_relative_to(root)]
+    files = [f for f in files if f not in outside]
     broken, nodes, edges, checked = [], [], [], 0
 
     def link(f, rel, target):
@@ -156,7 +161,10 @@ def main():
 
     for b in broken:
         print(b)
-    print(f"{len(files)} files, {checked} links and inputs checked, {len(broken)} broken")
+    for f in outside:
+        print(f"{f.relative_to(root).as_posix()}: resolves outside ROOT, not read")
+    left_out = f", {len(outside)} outside ROOT not read" if outside else ""
+    print(f"{len(files)} files, {checked} links and inputs checked, {len(broken)} broken{left_out}")
     sys.exit(1 if broken else 0)
 
 

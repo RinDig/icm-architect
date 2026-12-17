@@ -10,6 +10,11 @@ The page loads cytoscape and marked from jsDelivr, so viewing it needs the inter
 - Colors follow the frontmatter type, most common type first. The first node shown is the
   most-linked one.
 - Draw several graph files together and the links between them become edges.
+- Note bodies are read again from disk, and only from inside each graph's ROOT: a node or
+  heading file that resolves outside it, through a symlink or a ../ path, is not read. A heading
+  comes only from a file the graph lists, so what links.py left out (a --skip folder, say) stays
+  out. A link to a file outside ROOT is left as written, so the resolved path stays out too. The
+  graph file names that ROOT, so draw only graph files you made.
 """
 import json
 import os
@@ -52,8 +57,9 @@ def body_of(path):
     return text
 
 
-def heading_of(path):
-    if path.exists():
+def heading_of(root, name, listed):
+    path = root / name
+    if name in listed and path.exists() and path.resolve().is_relative_to(root):
         for line in body_of(path).splitlines():
             if line.startswith("# "):
                 return line[2:].strip()
@@ -74,15 +80,20 @@ def main():
     many = len(graphs) > 1
 
     folders = [root.name for root, _, _ in graphs]
-    ids, nodes, names = {}, [], []
+    ids, nodes, names, outside = {}, [], [], 0
     for root, items, _ in graphs:
-        names.append(heading_of(root / "AGENTS.md") or heading_of(root / "CLAUDE.md") or heading_of(root / "index.md") or root.name)
+        listed = {n["node"] for n in items}
+        names.append(heading_of(root, "AGENTS.md", listed) or heading_of(root, "CLAUDE.md", listed) or heading_of(root, "index.md", listed) or root.name)
         prefix = root.name if folders.count(root.name) == 1 else f"{root.parent.name}/{root.name}"
         for n in items:
             if Path(n["node"]).name.lower() in CATALOGS:
                 continue
+            path = (root / n["node"]).resolve()
+            if not path.is_relative_to(root):
+                outside += 1
+                continue
             nid = (f"{prefix}/" if many else "") + n["node"][:-3]
-            ids[(root / n["node"]).resolve()] = nid
+            ids[path] = nid
             tags = [t.strip() for t in (n.get("tags") or "").strip("[]").split(",") if t.strip()]
             nodes.append({"data": {"id": nid, "label": n["title"], "type": n["type"] or "untyped",
                                    "description": n["description"], "tags": tags, "size": 30,
@@ -104,7 +115,7 @@ def main():
             path = (file.parent / urllib.parse.unquote(raw.split("#")[0])).resolve()
             if path in ids:
                 return f"[{label}](/{ids[path]}.md)"
-            if path.exists():
+            if path.exists() and any(path.is_relative_to(root) for root, _, _ in graphs):
                 return f"[{label}]({urllib.parse.quote(Path(os.path.relpath(path, out.parent)).as_posix())})"
             return m.group(0)
         return LINK.sub(fix, body_of(file))
@@ -132,7 +143,8 @@ def main():
     data = json.dumps(bundle, ensure_ascii=False).replace("</", "<\\/")
     html = SHELL.replace("__NAME__", json.dumps(" + ".join(names))).replace("__DATA__", data)
     out.write_text(html, encoding="utf-8", newline="\n")
-    print(f"wrote {out.name}: {len(nodes)} nodes, {len(edges)} edges")
+    left_out = f", {outside} outside ROOT not read" if outside else ""
+    print(f"wrote {out.name}: {len(nodes)} nodes, {len(edges)} edges{left_out}")
 
 
 SHELL = r"""<!DOCTYPE html>
