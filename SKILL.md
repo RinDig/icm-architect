@@ -89,6 +89,8 @@ Their pauses become stage boundaries. Their "I always check X before Y" become c
 
 **6. Migrate: copy, verify, then remove.** Confirm the workspace is tracked or backed up first. Before any copy or rename, check whether the destination already exists case-folded: on Windows and macOS, renaming a file to `CONTEXT.md` silently overwrites an existing `context.md`, and a file inventory will not show the collision; surface every hit at the approval gate. Copy to the new home, verify parity (file count and content hash; for zipped office formats, compare the unzipped content), then remove the original, leaving a link where anything referred to it. Write the entry file and contracts, and dedupe toward one home per fact. If the structure will be reused, keep the blank template apart from this filled-in deployment.
 
+For each rewritten link, resolve it from the document's new location and compare it with the intended destination in the migration map. Check the target kind too. A link meant for `guides/start.md` can still resolve if rewritten to `guides/`. Keep intentional directory links valid. If the target differs, hold that change and report the expected and actual paths.
+
 **7. Validate with the walk test.**
 
 ## The walk test
