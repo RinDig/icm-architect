@@ -118,3 +118,21 @@ workspace/
 ## 5. System map — a body of work as an edit graph
 
 The subject is a tree someone will change: a repository, a markdown vault, or both. Nouns become object cards, verbs become process cards, and `effects/` is an index into them, so a later agent can answer "what is this" and "what else moves" without slurping the tree. Its audit pipeline, card sections and walk test: [system-map.md](system-map.md).
+
+## Form-aware integrity checks
+
+Apply the relationship and integrity rules from `core.md` according to the
+workspace's form. A workspace may combine forms; apply each relevant set of
+checks without forcing unrelated requirements.
+
+| Form | Relationships to validate | Main integrity checks |
+|---|---|---|
+| **Pipeline** | Execution, information, and ownership | Required handoffs resolve; required execution dependencies are acyclic; information references may form cycles; each stage has the inputs it needs; outputs reach their intended consumers; shared artifacts and configuration have identifiable owners. |
+| **Record library** | Information and ownership | Record references resolve; any applicable lifecycle and status conventions are clear; each maintained fact has an authoritative home. No execution DAG is required. |
+| **Knowledge bundle** | Information and ownership | Citations and links resolve; provenance is preserved; canonical sources are identifiable; intentional cycles between concepts are allowed. |
+| **Context map** | Information and ownership | Process `consumes` references identify input data assets, and `produces` references identify output data assets; teams, processes, and data assets have identifiable ownership and governance; proposed patterns and their information dependencies are traceable. |
+| **System map** | Information and ownership | Object relationships and process effects are traceable; ownership is unambiguous; change-impact paths can be followed. Process effects describe change impact, not necessarily execution order. |
+
+A failed check should identify the affected relationship or artifact, not
+merely report that the workspace is invalid. Distinguish missing references,
+missing ownership, missing prerequisites, and actual execution cycles.
