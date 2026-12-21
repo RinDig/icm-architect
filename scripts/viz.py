@@ -28,18 +28,124 @@ PALETTE = ["#1d4ed8", "#15803d", "#c2410c", "#7e22ce", "#b45309", "#0e7490",
 CATALOGS = {"agents.md", "claude.md", "gemini.md", "index.md", "_index.md", "log.md"}
 LINK = re.compile(r"\[([^\]]*)\]\((<[^>]+>|[^)\s]+)\)")
 
+def is_within(path, root):
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
 
 def load(path):
     root, nodes, edges = None, [], []
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        if line.strip():
+    seen_nodes = set()
+
+    try:
+        content = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(
+            f"Cannot read graph file {path}: {exc}"
+        ) from exc
+
+    for line_number, line in enumerate(content.splitlines(), start=1):
+        if not line.strip():
+            continue
+
+        try:
             item = json.loads(line)
-            if "root" in item:
-                root = (path.resolve().parent / item["root"]).resolve()  # relative to the graph file
-            elif "node" in item:
-                nodes.append(item)
-            elif "edge" in item:
-                edges.append(item["edge"])
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"Invalid JSON in {path} at line {line_number}: {exc.msg}"
+            ) from exc
+
+        if not isinstance(item, dict):
+            raise ValueError(
+                f"Invalid graph record in {path} at line {line_number}: "
+                "expected a JSON object"
+            )
+
+        if "root" in item:
+            if root is not None:
+              raise ValueError(
+                  f"Duplicate root in {path} at line {line_number}"
+              )
+            value = item["root"]
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"Invalid root in {path} at line {line_number}"
+                )
+            root = (path.resolve().parent / value).resolve()
+
+        elif "node" in item:
+            required = ("node", "title", "type", "description", "tags")
+            missing = [key for key in required if key not in item]
+
+            if missing:
+                raise ValueError(
+                    f"Invalid node in {path} at line {line_number}: "
+                    f"missing fields {', '.join(missing)}"
+                )
+
+            for key in ("node", "title", "type", "description"):
+                if not isinstance(item[key], str):
+                    raise ValueError(
+                        f"Invalid node in {path} at line {line_number}: "
+                        f"'{key}' must be a string"
+                    )
+
+            if not item["node"].strip():
+                raise ValueError(
+                    f"Invalid node in {path} at line {line_number}: "
+                    "'node' cannot be empty"
+                )
+
+            node_name = item["node"]
+
+            if not node_name.endswith(".md"):
+                raise ValueError(
+                    f"Invalid node in {path} at line {line_number}: "
+                    "'node' must reference a Markdown file"
+                )
+
+            if node_name in seen_nodes:
+                raise ValueError(
+                    f"Duplicate node in {path} at line {line_number}: {node_name}"
+                )
+
+            seen_nodes.add(node_name)
+
+            if not isinstance(item["tags"], (str, list)):
+                raise ValueError(
+                    f"Invalid node in {path} at line {line_number}: "
+                    "'tags' must be a string or list"
+                )
+
+            if isinstance(item["tags"], list) and not all(
+                isinstance(tag, str) for tag in item["tags"]
+            ):
+                raise ValueError(
+                    f"Invalid node in {path} at line {line_number}: "
+                    "all tags must be strings"
+                )
+
+            nodes.append(item)
+
+        elif "edge" in item:
+            edge = item["edge"]
+
+            if (
+                not isinstance(edge, list)
+                or len(edge) != 2
+                or not all(isinstance(endpoint, str) and endpoint.strip()
+                           for endpoint in edge)
+            ):
+                raise ValueError(
+                    f"Invalid edge in {path} at line {line_number}: "
+                    "expected two non-empty string endpoints"
+                )
+
+            edges.append(edge)
+
     return root, nodes, edges
 
 
@@ -52,11 +158,22 @@ def body_of(path):
     return text
 
 
-def heading_of(path):
-    if path.exists():
-        for line in body_of(path).splitlines():
+def heading_of(path, workspace_root):
+    try:
+        resolved = path.resolve()
+        if not is_within(resolved, workspace_root):
+            raise ValueError(f"Metadata path escapes workspace: {path}")
+
+        if not resolved.is_file():
+            return ""
+
+        for line in body_of(resolved).splitlines():
             if line.startswith("# "):
                 return line[2:].strip()
+
+    except OSError as exc:
+        raise ValueError(f"Cannot read metadata file {path}: {exc}") from exc
+
     return ""
 
 
@@ -64,26 +181,74 @@ def main():
     args = sys.argv[1:]
     out = None
     if "-o" in args:
-        i = args.index("-o")
-        out = Path(args[i + 1]).resolve()
-        del args[i:i + 2]
+      i = args.index("-o")
+      if i + 1 >= len(args) or args[i + 1].startswith("-"):
+          raise ValueError("Missing output path after -o")
+
+      out = Path(args[i + 1]).absolute()
+      if out.is_symlink():
+          raise ValueError(f"Output path must not be a symlink: {out}")
+
+      out = out.resolve()
+      del args[i:i + 2]
     if not args:
         sys.exit(__doc__)
     graphs = [load(Path(a)) for a in args]
+    for graph_path, (root, _, _) in zip(args, graphs):
+      if root is None:
+          raise ValueError(f"Graph has no workspace root: {graph_path}")
+
+      if not root.is_dir():
+          raise ValueError(f"Graph workspace root is not a directory: {root}")
     out = out or Path(args[0]).resolve().parent / "viz.html"
+    graph_paths = {Path(arg).resolve() for arg in args}
+
+    if out in graph_paths:
+        raise ValueError(f"Output path cannot overwrite an input graph: {out}")
+
+    if not out.parent.is_dir():
+        raise ValueError(f"Output directory does not exist: {out.parent}")
+
+    if out.exists() and not out.is_file():
+        raise ValueError(f"Output path is not a regular file: {out}")
     many = len(graphs) > 1
 
     folders = [root.name for root, _, _ in graphs]
     ids, nodes, names = {}, [], []
+    node_roots = {}
     for root, items, _ in graphs:
-        names.append(heading_of(root / "AGENTS.md") or heading_of(root / "CLAUDE.md") or heading_of(root / "index.md") or root.name)
+        names.append(
+            heading_of(root / "AGENTS.md", root)
+            or heading_of(root / "CLAUDE.md", root)
+            or heading_of(root / "index.md", root)
+            or root.name
+        )
         prefix = root.name if folders.count(root.name) == 1 else f"{root.parent.name}/{root.name}"
         for n in items:
+            node_path = (root / n["node"]).resolve()
+            if not is_within(node_path, root):
+                raise ValueError(f"Node path escapes graph root: {n['node']}")
             if Path(n["node"]).name.lower() in CATALOGS:
                 continue
             nid = (f"{prefix}/" if many else "") + n["node"][:-3]
-            ids[(root / n["node"]).resolve()] = nid
-            tags = [t.strip() for t in (n.get("tags") or "").strip("[]").split(",") if t.strip()]
+
+            if not node_path.is_file():
+              raise ValueError(
+                  f"Graph node does not exist or is not a file: {n['node']}"
+              )
+
+            ids[node_path] = nid
+            node_roots[nid] = root
+            raw_tags = n.get("tags") or []
+
+            if isinstance(raw_tags, str):
+                tags = [
+                    tag.strip().strip("'\"")
+                    for tag in raw_tags.strip("[]").split(",")
+                    if tag.strip()
+                ]
+            else:
+                tags = [tag.strip() for tag in raw_tags if tag.strip()]
             nodes.append({"data": {"id": nid, "label": n["title"], "type": n["type"] or "untyped",
                                    "description": n["description"], "tags": tags, "size": 30,
                                    "resource": Path(os.path.relpath(root / n["node"], out.parent)).as_posix()}})
@@ -91,25 +256,59 @@ def main():
     edges = set()
     for root, _, items in graphs:
         for a, b in items:
-            src, dst = ids.get((root / a).resolve()), ids.get((root / b).resolve())
+            source_path = (root / a).resolve()
+            target_path = (root / b).resolve()
+
+            if not is_within(source_path, root) or not is_within(target_path, root):
+                raise ValueError(f"Graph edge escapes workspace: {a} -> {b}")
+
+            src, dst = ids.get(source_path), ids.get(target_path)
             if src and dst and src != dst:
                 edges.add((src, dst))
 
-    def rewrite(file):
-        def fix(m):
-            label, target = m.group(1), m.group(2)
-            raw = target[1:-1] if target.startswith("<") else target
-            if re.match(r"^[a-z]+:", raw) or raw.startswith("#"):
-                return m.group(0)
-            path = (file.parent / urllib.parse.unquote(raw.split("#")[0])).resolve()
-            if path in ids:
-                return f"[{label}](/{ids[path]}.md)"
-            if path.exists():
-                return f"[{label}]({urllib.parse.quote(Path(os.path.relpath(path, out.parent)).as_posix())})"
-            return m.group(0)
-        return LINK.sub(fix, body_of(file))
+    def rewrite(file, workspace_root):
+      def fix(m):
+          label, target = m.group(1), m.group(2)
+          raw = target[1:-1] if target.startswith("<") else target
 
-    bodies = {nid: rewrite(path) for path, nid in ids.items()}
+          if raw.startswith("#"):
+              return m.group(0)
+
+          # Preserve explicitly safe external URLs.
+          scheme = re.match(r"^([a-z][a-z0-9+.-]*):", raw, re.IGNORECASE)
+          if scheme:
+              if scheme.group(1).lower() in {"http", "https", "mailto"}:
+                  return m.group(0)
+              return m.group(0)
+
+          try:
+              decoded = urllib.parse.unquote(raw.split("#", 1)[0])
+              path = (file.parent / decoded).resolve()
+          except (OSError, ValueError, RuntimeError):
+              return m.group(0)
+
+          if not is_within(path, workspace_root):
+              return m.group(0)
+
+          if path in ids:
+              return f"[{label}](/{ids[path]}.md)"
+
+          if path.exists():
+              relative = os.path.relpath(path, out.parent)
+              encoded = urllib.parse.quote(
+                  Path(relative).as_posix(),
+                  safe="/",
+              )
+              return f"[{label}]({encoded})"
+
+          return m.group(0)
+
+      return LINK.sub(fix, body_of(file))
+
+    bodies = {
+        nid: rewrite(path, node_roots[nid])
+        for path, nid in ids.items()
+    }
 
     degree = {}
     for s, t in edges:
@@ -129,9 +328,25 @@ def main():
     bundle = {"nodes": nodes, "bodies": bodies, "types": types, "palette": palette,
               "edges": [{"data": {"id": f"{s}__{t}", "source": s, "target": t}} for s, t in sorted(edges)],
               "root": max(degree, key=degree.get) if degree else (nodes[0]["data"]["id"] if nodes else "")}
-    data = json.dumps(bundle, ensure_ascii=False).replace("</", "<\\/")
-    html = SHELL.replace("__NAME__", json.dumps(" + ".join(names))).replace("__DATA__", data)
-    out.write_text(html, encoding="utf-8", newline="\n")
+    def safe_json_for_script(value):
+      return (
+            json.dumps(value, ensure_ascii=False)
+            .replace("&", "\\u0026")
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+      )
+
+    data = safe_json_for_script(bundle)
+    name = safe_json_for_script(" + ".join(names))
+
+    html = SHELL.replace("__NAME__", name).replace("__DATA__", data)
+    try:
+        out.write_text(html, encoding="utf-8", newline="\n")
+    except OSError as exc:
+        raise ValueError(
+            f"Cannot write viewer output {out}: {exc}"
+        ) from exc
+
     print(f"wrote {out.name}: {len(nodes)} nodes, {len(edges)} edges")
 
 
@@ -141,6 +356,7 @@ SHELL = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <title>OKF Bundle Viewer</title>
 <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 <style>
 * { box-sizing: border-box; }
@@ -493,17 +709,18 @@ window.BUNDLE = __DATA__;
     document.getElementById("detail-description").textContent = data.description || "—";
 
     const resourceEl = document.getElementById("detail-resource");
-    resourceEl.innerHTML = "";
-    if (data.resource) {
+    resourceEl.textContent = "";
+
+    if (data.resource && isSafeLinkHref(data.resource)) {
       const a = document.createElement("a");
       a.href = data.resource;
       a.textContent = data.resource;
       a.target = "_blank";
-      a.rel = "noopener";
+      a.rel = "noopener noreferrer";
       a.className = "external";
       resourceEl.appendChild(a);
     } else {
-      resourceEl.textContent = "—";
+      resourceEl.textContent = data.resource ? "Unavailable" : "—";
     }
 
     const tagsEl = document.getElementById("detail-tags");
@@ -522,7 +739,7 @@ window.BUNDLE = __DATA__;
     const body = bundle.bodies[conceptId] || "";
     const html = marked.parse(body, { breaks: false, gfm: true });
     const bodyEl = document.getElementById("detail-body");
-    bodyEl.innerHTML = html;
+    bodyEl.innerHTML = DOMPurify.sanitize(html);
     rewriteInternalLinks(bodyEl);
 
     const bl = backlinks[conceptId] || [];
@@ -551,27 +768,63 @@ window.BUNDLE = __DATA__;
     cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), 1.0) }, { duration: 200 });
   }
 
-  function rewriteInternalLinks(root) {
-    root.querySelectorAll("a[href]").forEach((a) => {
-      const href = a.getAttribute("href");
-      if (!href) return;
-      if (href.startsWith("/") && href.endsWith(".md")) {
-        const target = href.slice(1, -3);
-        if (nodeIndex[target]) {
-          a.className = "internal";
-          a.setAttribute("href", "javascript:void(0)");
-          a.addEventListener("click", (e) => {
-            e.preventDefault();
-            showDetail(target);
-          });
-          return;
-        }
-      }
-      a.className = "external";
-      a.setAttribute("target", "_blank");
-      a.setAttribute("rel", "noopener");
-    });
+  function isSafeLinkHref(href) {
+  const value = href.trim();
+
+  if (!value || /[\u0000-\u001f\u007f\\]/.test(value)) {
+    return false;
   }
+
+  // Reject protocol-relative URLs.
+  if (value.startsWith("//")) {
+    return false;
+  }
+
+  // Allow only explicitly safe schemes.
+  const scheme = value.match(/^([a-z][a-z0-9+.-]*):/i);
+  if (scheme) {
+    return ["http", "https", "mailto"].includes(
+      scheme[1].toLowerCase()
+    );
+  }
+
+  // Allow ordinary relative links and anchors.
+  return true;
+}
+
+  function rewriteInternalLinks(root) {
+  root.querySelectorAll("a[href]").forEach((a) => {
+    const href = a.getAttribute("href");
+    if (!href) return;
+
+    // Handle links to other nodes in the viewer.
+    if (href.startsWith("/") && href.endsWith(".md")) {
+      const target = href.slice(1, -3);
+
+      if (nodeIndex[target]) {
+        a.className = "internal";
+        a.setAttribute("href", "#");
+        a.addEventListener("click", (e) => {
+          e.preventDefault();
+          showDetail(target);
+        });
+        return;
+      }
+    }
+
+    // Disable unsafe URLs.
+    if (!isSafeLinkHref(href)) {
+      a.removeAttribute("href");
+      a.setAttribute("aria-disabled", "true");
+      a.className = "blocked";
+      return;
+    }
+
+    a.className = "external";
+    a.setAttribute("target", "_blank");
+    a.setAttribute("rel", "noopener noreferrer");
+  });
+}
 
   // Show the most-linked node first
   const initial =

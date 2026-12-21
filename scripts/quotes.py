@@ -49,6 +49,12 @@ def norm(s):
     s = s.lower().replace("’", "'").replace("'", "")
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", s)).strip()
 
+def is_within(path, directory):
+    try:
+        path.relative_to(directory)
+        return True
+    except ValueError:
+        return False
 
 def secs(t):
     n = 0
@@ -74,42 +80,127 @@ def match_in_order(pieces, haystack):
     return None, gaps
 
 
+
 def load_sources(root):
     raw = root / "sources" / "raw"
-    files = {p.stem: p for p in sorted(raw.glob("*")) if p.is_file()} if raw.exists() else {}
-    aliases = root / "_meta" / "sources.txt"
-    if aliases.exists():
-        for line in aliases.read_text(encoding="utf-8-sig").splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                key, name = (x.strip() for x in line.split("=", 1))
-                if (raw / name).is_file():
-                    files[key] = raw / name
-                else:
-                    problems.append(f"_meta/sources.txt: {key} -> {name} is not in sources/raw/")
+    sources_dir = root / "sources"
+    meta_dir = root / "_meta"
     sources = {}
+
+    if sources_dir.is_symlink():
+        problems.append("sources/: directory must not be a symlink")
+        return sources
+
+    if meta_dir.is_symlink():
+        problems.append("_meta/: directory must not be a symlink")
+        meta_is_safe = False
+    else:
+        meta_is_safe = True
+
+    if raw.is_symlink():
+        problems.append("sources/raw/: directory must not be a symlink")
+        return sources
+
+    if not raw.is_dir():
+        return sources
+
+    raw_root = raw.resolve()
+    files = {}
+
+    for path in sorted(raw.glob("*")):
+        resolved = path.resolve()
+
+        if not is_within(resolved, raw_root):
+            problems.append(
+                f"sources/raw/{path.name}: source resolves outside sources/raw/"
+            )
+            continue
+
+        if path.is_file():
+            files[path.stem] = path
+
+    if meta_is_safe:
+        aliases = meta_dir / "sources.txt"
+
+        if aliases.is_symlink():
+            problems.append("_meta/sources.txt: must not be a symlink")
+        elif aliases.exists():
+            try:
+                lines = aliases.read_text(
+                    encoding="utf-8-sig"
+                ).splitlines()
+            except OSError as exc:
+                problems.append(
+                    f"_meta/sources.txt: could not read file: {exc}"
+                )
+                lines = []
+
+            for line in lines:
+                if "=" not in line or line.lstrip().startswith("#"):
+                    continue
+
+                key, name = (x.strip() for x in line.split("=", 1))
+                candidate = raw / name
+                resolved = candidate.resolve()
+
+                if not is_within(resolved, raw_root):
+                    problems.append(
+                        f"_meta/sources.txt: {key} -> {name} escapes sources/raw/"
+                    )
+                    continue
+
+                if candidate.is_file():
+                    files[key] = candidate
+                else:
+                    problems.append(
+                        f"_meta/sources.txt: {key} -> {name} is not in sources/raw/"
+                    )
+
     for key, path in files.items():
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        try:
+            text = path.read_text(
+                encoding="utf-8-sig",
+                errors="replace"
+            )
+        except OSError as exc:
+            problems.append(f"{path}: could not read source: {exc}")
+            continue
+
         paras = []
+
         for line in text.splitlines():
-            m = re.match(rf"\s*(?:\*\*)?\[({TIME})\](?:\*\*)?\s*(.*)", line)
+            m = re.match(
+                rf"\s*(?:\*\*)?\[({TIME})\](?:\*\*)?\s*(.*)",
+                line
+            )
             if m:
                 paras.append((secs(m.group(1)), norm(m.group(2))))
+
         if paras:
             sources[key] = ("timed", paras)
             continue
+
         pages, current = {}, None
+
         for line in text.splitlines():
             m = PAGE_LINE.match(line)
+
             if m:
                 current = int(m.group(1))
                 pages[current] = []
             elif current is not None:
                 pages[current].append(line)
+
         if pages:
-            sources[key] = ("paged", {n: norm(" ".join(lines)) for n, lines in pages.items()})
+            sources[key] = (
+                "paged",
+                {n: norm(" ".join(lines)) for n, lines in pages.items()}
+            )
         else:
             sources[key] = ("plain", norm(text))
+
     return sources
+
 
 
 def check_quote(text, key, position, sources):
@@ -155,10 +246,38 @@ def body_of(text):
     return text
 
 
+
 def keep_out_patterns(root):
-    path = root / "_meta" / "keep-out.txt"
-    lines = (x.strip() for x in path.read_text(encoding="utf-8-sig").splitlines()) if path.exists() else ()
-    return [re.compile(r"(?<!\w)" + re.escape(p) + r"(?!\w)", re.I) for p in lines if p and not p.startswith("#")]
+    meta_dir = root / "_meta"
+    path = meta_dir / "keep-out.txt"
+
+    if meta_dir.is_symlink():
+        problems.append("_meta/: directory must not be a symlink")
+        return []
+
+    if path.is_symlink():
+        problems.append("_meta/keep-out.txt: must not be a symlink")
+        return []
+
+    if not path.exists():
+        return []
+
+    try:
+        lines = path.read_text(
+            encoding="utf-8-sig"
+        ).splitlines()
+    except OSError as exc:
+        problems.append(
+            f"_meta/keep-out.txt: could not read file: {exc}"
+        )
+        return []
+
+    return [
+        re.compile(r"(?<!\w)" + re.escape(p.strip()) + r"(?!\w)", re.I)
+        for p in lines
+        if p.strip() and not p.strip().startswith("#")
+    ]
+
 
 
 def check_words_sections(rel, body, sources):
@@ -174,19 +293,56 @@ def check_words_sections(rel, body, sources):
 
 
 def main():
+    problems.clear()
+    warnings.clear()
+    cuts.clear()
+
     args = [a for a in sys.argv[1:] if a != "--show-cuts"]
-    root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
+
+    root_arg = (
+        Path(args[0])
+        if args
+        else Path(__file__).resolve().parent.parent
+    )
+
+    if not root_arg.exists() or not root_arg.is_dir():
+        print(f"ERROR: Workspace root is not a valid directory: {root_arg}")
+        sys.exit(2)
+
+    root = root_arg.resolve()
     sources = load_sources(root)
     keep_out = keep_out_patterns(root)
 
-    files = sorted(f for f in root.rglob("*.md") if not SKIP_DIRS & set(f.relative_to(root).parts))
+    files = []
+
+    for f in sorted(root.rglob("*.md")):
+        rel = f.relative_to(root).as_posix()
+
+        if SKIP_DIRS & set(f.relative_to(root).parts):
+            continue
+
+        resolved = f.resolve()
+
+        if not is_within(resolved, root):
+            problems.append(f"{rel}: file resolves outside workspace")
+            continue
+
+        if resolved.is_file():
+            files.append(f)
     notes, quotes = 0, 0
     for f in files:
         rel = f.relative_to(root).as_posix()
-        text = f.read_text(encoding="utf-8-sig", errors="replace")
+        try:
+            text = f.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError as exc:
+            problems.append(f"{rel}: could not read file: {exc}")
+            continue
         if any(p.search(text) for p in keep_out):  # every file, frontmatter included
             problems.append(f"{rel}: contains a phrase from _meta/keep-out.txt")
-        if f.name.lower() in NOT_NOTES:
+        if (
+            f.name.lower() in NOT_NOTES
+            or "templates" in f.relative_to(root).parts
+        ):
             continue
         notes += 1
         body = body_of(text)
