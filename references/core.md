@@ -2,7 +2,7 @@
 
 The detail behind the invariants, from the ICM paper (arXiv:2603.16021) and production workspaces. Read this when writing contracts, arguing a structural call, or checking a workspace against the method.
 
-Contents: Five-layer hierarchy · Contract format · Naming · Library rules · Keeping steps small
+Contents: Five-layer hierarchy · Contract format · Naming · Library rules · Configuration lifecycle · Structural relationships and integrity · Keeping steps small
 
 ## The five-layer context hierarchy
 
@@ -13,6 +13,8 @@ Contents: Five-layer hierarchy · Contract format · Naming · Library rules · 
 | L2 | stage `CONTEXT.md` | What do I do? | **the control point** | 200–500 tokens |
 | L3 | `references/`, `_shared/` | What rules apply? | factory (stable) | 500–2k tokens |
 | L4 | `output/`, run artifacts | What am I working with? | product (per-run) | varies |
+
+The five layers describe the context hierarchy, not a requirement that every workspace instantiate every layer as a separate folder or file. Apply the layers according to the selected form and the work's actual needs.
 
 - L0–L2 are the catalog: small, stable, no content payload.
 - L2 is the control surface of the whole system. Its Inputs section is what makes context selection explicit, editable, and auditable instead of left to agent judgment.
@@ -36,7 +38,10 @@ One job: write the script from the research output.
 Do NOT load: other stages' references, earlier runs, the whole `_shared/` folder.
 
 ## Process
-1. If an input is missing or empty, stop and say which.
+1. Confirm required inputs and prerequisites are available.
+   - If required information or an input is missing, mark the stage incomplete.
+   - If a required external prerequisite is unavailable, mark the stage blocked.
+   - State what must be resolved before execution can begin.
 2. Draft to the structure in structure.md, in the tone of voice.md.
 3. Keep it under 90 seconds spoken.
 
@@ -66,6 +71,56 @@ Rules: inputs are exact backticked paths, split working vs reference. The proces
 - **The structure is the documentation.** If something needs explaining, the explanation goes in that folder's `CONTEXT.md`, not in a wiki elsewhere and not in anyone's head. A new collaborator should understand the pipeline by reading the CONTEXT files top to bottom, without running anything.
 - **Method and instance live apart.** The blank, reusable template of a structure is a different artifact from any filled-in deployment of it. When a structure proves out, extract the template before it tangles with the data.
 - **Working sessions end in artifacts.** A workshop, interview, or planning call that produces only slides has failed the structure; it should end with files the structure can shelve.
+
+## Configuration lifecycle
+
+Before scaffolding, identify the variables and prerequisites the workspace needs. Do not turn every variable into a questionnaire question.
+
+Classify each configuration item or requirement:
+
+- **Persistent:** applies across runs, such as a preferred output format or established voice.
+- **Run-specific:** supplied for one execution, such as a topic or source file.
+- **Derived:** determined from other inputs, such as an output filename.
+- **Prerequisite:** exists outside the workspace, such as installed software, an available tool, or an account permission.
+- **Secret:** sensitive credentials or tokens. Never write these into Markdown workspace files. Obtain secrets through the runtime's approved secure configuration mechanism. Refer to the mechanism by name or environment-variable name, never by value.
+
+Assign every required item a source or availability condition: an existing canonical reference, persistent configuration, the current run, a derivation rule, or an external prerequisite. Do not leave required variables with an unspecified source.
+
+Ask for persistent configuration once and preserve it in the appropriate factory location. Ask for run-specific information at the point where a run begins or where the relevant stage needs it.
+
+Create a questionnaire only when the number or complexity of persistent settings justifies one. A few settings can be collected conversationally. If there are no persistent settings to collect, do not create an empty questionnaire.
+
+Evaluate readiness at the level of the stage that needs the information:
+
+- **ready:** all required inputs and prerequisites are available.
+- **incomplete:** required information has not yet been supplied or derived; preparation and independent work may continue, but the affected stage cannot begin.
+- **blocked:** a required external prerequisite, permission, or capability is unavailable, or a required check has failed. State what must be resolved.
+
+A blocked stage must identify its blocking cause: unavailable prerequisite, failed required check, or another unmet external condition. Do not report these causes interchangeably.
+
+Missing optional inputs or integrations produce a warning, not a block. A blocked stage does not automatically block independent stages. Never mark a workspace ready merely because its folders and files exist.
+
+## Structural relationships and integrity
+
+Distinguish three kinds of relationships. A relationship does not imply another kind unless the workspace explicitly says so.
+
+- **Execution:** one stage must complete before another can proceed.
+- **Information:** one artifact refers to, cites, or uses another artifact.
+- **Ownership:** one location is authoritative for an object, fact, or configuration.
+
+Use the existing conventions to express these relationships:
+
+- Pipeline stages and their handoffs express execution.
+- Relative links and `consumes` / `produces` fields express information flow.
+- Canonical locations and ownership sections express ownership.
+
+Document each relationship in the direction appropriate to its meaning: execution dependencies identify what must finish first; information relationships identify what consumes or produces an artifact; ownership identifies the authoritative home. Do not infer one relationship from another.
+
+Use one canonical home for each maintained fact. Intentional copies are permitted for historical snapshots, frozen reproducibility inputs, external compatibility, or published exports. Identify their origin and purpose. Snapshots and frozen inputs preserve their historical contents; they are not automatically updated when the canonical source changes.
+
+Validate relationships according to the workspace form, using `references/forms.md`. Do not impose a universal execution graph or require every form to be acyclic.
+
+When a canonical object, contract, or shared configuration changes, identify the dependent stages, artifacts, and references that may need review. Update affected references or record why they remain valid.
 
 ## Keeping steps small
 

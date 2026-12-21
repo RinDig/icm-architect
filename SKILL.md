@@ -54,6 +54,16 @@ The forms below are recipes over these. Nest them freely; each level keeps its o
 
 Their pauses become stage boundaries. Their "I always check X before Y" become checks. Their "it always has to sound like / follow Z" becomes factory reference material.
 
+Before scaffolding, classify the workspace's configuration items and requirements:
+
+- **Persistent:** applies across runs.
+- **Run-specific:** supplied for one execution.
+- **Derived:** calculated from other inputs.
+- **Prerequisite:** an external tool, permission, or capability.
+- **Secret:** credentials handled through an approved secure configuration mechanism, never stored as values in workspace Markdown.
+
+Identify the source or availability condition for every required item. Do not ask for derived values or turn external prerequisites into questionnaire questions. See [references/core.md](references/core.md), Configuration lifecycle.
+
 **2. Pick the form.** Read [references/forms.md](references/forms.md) and choose:
 
 | Form | Built from | Reach for it when |
@@ -64,9 +74,26 @@ Their pauses become stage boundaries. Their "I always check X before Y" become c
 | **Context map** | shelves of teams, processes and data, linked by `consumes:` / `produces:` | the subject is an organization |
 | **System map** | shelves of nouns and verbs plus an impact index, filled by a gated sequence | a tree later agents will edit |
 
+Before scaffolding, identify the relationships the chosen form needs to represent:
+
+- **Execution:** what must finish before something else can proceed.
+- **Information:** what artifacts are consumed, produced, cited, or referenced.
+- **Ownership:** where each maintained object or fact has its authoritative home.
+
+Do not infer execution order from an information reference or ownership relationship, or ownership from file location alone. Document each relationship in the direction appropriate to its meaning. Apply the form-specific integrity checks in [references/forms.md](references/forms.md).
+
 **3. Scaffold the smallest structure that carries the work.** Copy starters from [assets/templates/](assets/templates/) and the scripts you need from [scripts/](scripts/) into `_tools/`. Do not create folders for stages that don't exist yet, empty "misc" buckets, or speculative depth. Three real stages beat seven imagined ones. If the whole job fits in one saved prompt, say so and don't build a workspace at all.
 
-**4. Write the contracts.** Root `AGENTS.md` (identity + routing table, from `assets/templates/entry.md`), plus the one-line pointer for each agent the owner uses that reads another name, always including the one you are running in ([references/core.md](references/core.md), Naming); root `CONTEXT.md` (the pipeline or schema), one `CONTEXT.md` per working folder, `setup/questionnaire.md` if the factory needs configuring per user. Inputs are exact backticked paths, split into working (this run) and reference (every run).
+**4. Write the contracts.** Root `AGENTS.md` (identity + routing table, from `assets/templates/entry.md`), plus the one-line pointer for each agent the owner uses that reads another name, always including the one you are running in ([references/core.md](references/core.md), Naming); root `CONTEXT.md` (the workspace's overall structure, selected form, and shared schema or lifecycle, as applicable), one `CONTEXT.md` per working folder, `setup/questionnaire.md` if the factory needs configuring per user. Inputs are exact backticked paths, split into working (this run) and reference (every run).
+
+For every working stage, where stages exist, distinguish required and optional inputs, prerequisites, and their availability checks. For non-pipeline forms, apply the same distinctions to the relevant operation or record lifecycle. Record where run-specific inputs are collected and how derived values are calculated. Keep readiness at the level of the stage that needs the information:
+
+- Missing required information leaves the affected stage **incomplete**.
+- An unavailable external prerequisite or failed check **blocks** the affected stage.
+- Missing optional inputs or integrations produce a warning, not a block.
+- A blocked stage does not automatically block independent stages.
+
+Do not let optional omissions block unrelated work.
 
 **5. Validate with the walk test** (below).
 
@@ -77,17 +104,32 @@ Their pauses become stage boundaries. Their "I always check X before Y" become c
 **2. Find the hidden form.** Ask the owner (or infer and confirm): what is the repeating unit here? Where does work enter and leave? The mess usually contains a real pipeline, library, or map that grew without a skeleton: extract it, don't replace it.
 
 **3. Classify every file** into one of five roles:
+
 - **Catalog**: identity and routing (becomes or feeds `AGENTS.md` and index files; an existing `CLAUDE.md`, `GEMINI.md` or similar becomes a one-line pointer once its content has a home in `AGENTS.md` or a shelf, at step 6)
 - **Contract**: how a step works (becomes a `CONTEXT.md`)
 - **Factory**: stable reference (goes to `_shared/`)
 - **Product**: run-specific artifacts (goes to a stage's `output/` or a record folder)
 - **Dead**: stale, duplicated, or superseded (propose `_archive/`, never delete), and only once step 4 finds nothing that depends on it
 
+Classification is about each file's role, not every relationship it participates in. Separately identify execution dependencies, information references, and ownership. A file may participate in more than one relationship without those relationships being interchangeable.
+
 **4. Find what points at each file before proposing a move.** Apparent disuse is not proof. Check links inside the workspace, sibling `../` paths, symlinks, and consumers outside it: other repos, configs, scheduled jobs, agent configs that hardcode a path. Nothing in the tree names the outside consumers, so ask the owner. A file with a live referrer is held, or moved only if every referrer is updated in the same change.
 
-**5. Propose before moving.** Present the target tree and a migration map (old path, new path, role, referrers found). Get approval against step 4's findings. This is a check in a method built on checks: honor it.
+For each proposed move, identify affected relationships: execution dependencies, links and artifact consumers, and canonical ownership. A move is not safe merely because the file itself has been copied successfully; affected references and consumers must remain valid or be updated.
 
-**6. Migrate: copy, verify, then remove.** Confirm the workspace is tracked or backed up first. Before any copy or rename, check whether the destination already exists case-folded: on Windows and macOS, renaming a file to `CONTEXT.md` silently overwrites an existing `context.md`, and a file inventory will not show the collision; surface every hit at the approval gate. Copy to the new home, verify parity (file count and content hash; for zipped office formats, compare the unzipped content), then remove the original, leaving a link where anything referred to it. Write the entry file and contracts, and dedupe toward one home per fact. If the structure will be reused, keep the blank template apart from this filled-in deployment.
+**5. Propose before moving.** Present the target tree and a migration map (old path, new path, role, relationship types affected, canonical owner, referrers found, unresolved uncertainty). Get approval against step 4's findings. This is a check in a method built on checks: honor it.
+
+**6. Migrate: copy, verify, then remove.** Confirm the workspace is tracked or backed up first. Preserve symlink semantics unless the owner explicitly approves a change. Do not silently replace a symlink with a copy of its target.
+
+Before any copy or rename, check whether the destination already exists case-folded: on Windows and macOS, renaming a file to `CONTEXT.md` silently overwrites an existing `context.md`, and a file inventory will not show the collision; surface every hit at the approval gate.
+
+For multi-file migrations, record progress so completed, pending, and uncertain operations can be distinguished. If migration is interrupted, inspect the actual filesystem state before resuming; do not assume an operation succeeded merely because it was started.
+
+Copy to the new home and verify parity (file count and content hash; for zipped office formats, compare the unzipped content). Preserve originals until destination integrity is established and confirmed consumers have been updated or an explicitly approved compatibility reference is in place. Then remove the original. Preserve the required reference semantics; do not create symlinks or redirects implicitly.
+
+Write the entry file and contracts, and dedupe toward one home per fact. If the structure will be reused, keep the blank template apart from this filled-in deployment.
+
+When a canonical object, contract, or shared configuration changes, review the dependent stages, artifacts, and references. Update affected references or record why they remain valid. Preserve historical snapshots and frozen reproducibility inputs where they are intentional; do not silently rewrite them.
 
 **7. Validate with the walk test.**
 
@@ -103,13 +145,17 @@ Walk it cold, as an agent with no memory:
 - Does `python -I _tools/links.py` pass (or, with no Python, does every link you follow resolve)? After a restructure, it shows every link and contract input inside the tree still resolves; consumers outside it are the owner's list from step 4.
 - Does one contract plus its inputs stay under about 8,000 tokens?
 - Is every broken invariant explained where it breaks?
+- Are execution dependencies, information references, and ownership represented distinctly?
+- Does every required item have a source or availability condition?
+- Are incomplete and blocked stages distinguishable from workspace artifacts?
+- Have changes to canonical objects and contracts been checked for downstream impact?
 
 Then run the form's own checks, in its reference. If a step fails, fix the structure, not by explaining more but by moving or splitting files until the walk works.
 
 ## Guardrails
 
 - **Don't over-structure.** The ladder runs: chat, then a saved prompt or skill, then folders and one agent. Only climb when the rung below is genuinely automated and repeating. A workspace for a thing done twice is scaffolding, not architecture.
-- **Let it harden.** A step that is code names its command, run from the workspace root, e.g. `` 3. Run `python _tools/count_rows.py stages/03_tally/output/rows.csv` ``: the command is the step. A stage may keep `examples/`, one real input and one good output from a run you liked, listed under Inputs. In a working ICM, fold a stage nobody edits, script a check that never fails, and split a contract that keeps growing.
+- **Let it harden.** A step that is code names its command, run from the workspace root, e.g. `3. Run python _tools/count_rows.py stages/03_tally/output/rows.csv`: the command is the step. A stage may keep `examples/`, one real input and one good output from a run you liked, listed under Inputs. In a working ICM, fold a stage nobody edits, script a check that never fails, and split a contract that keeps growing.
 - **Know where ICM loses.** Real-time multi-agent collaboration, high-concurrency multi-user serving, and automated mid-pipeline branching genuinely need framework code. ICM is for sequential, checked, repeatable work: most knowledge work, but not all of it.
 
 ## References
