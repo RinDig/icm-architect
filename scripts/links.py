@@ -79,6 +79,12 @@ def looks_like_path(s):
         return False
     return "/" in s or bool(re.search(r"\.\w{1,5}$", s))
 
+def is_within_root(path, root):
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
 
 def main():
     args, skip, graph_out = sys.argv[1:], set(SKIP), None
@@ -88,13 +94,33 @@ def main():
         del args[i:i + 2]
     if "--graph" in args:
         i = args.index("--graph")
-        graph_out = Path(args[i + 1]).resolve()
+        graph_out = Path(args[i + 1]).absolute()
         del args[i:i + 2]
-    root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
+    root_arg = Path(args[0]) if args else Path(__file__).resolve().parent.parent
 
-    files = sorted(f for f in root.rglob("*.md")
-                   if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]))
+    if not root_arg.exists() or not root_arg.is_dir():
+        print(f"ERROR: Workspace root is not a valid directory: {root_arg}")
+        return 2
+
+    root = root_arg.resolve()
+
     broken, nodes, edges, checked = [], [], [], 0
+    files = []
+
+    for f in sorted(root.rglob("*.md")):
+        rel = f.relative_to(root).as_posix()
+
+        if any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]):
+            continue
+
+        resolved = f.resolve()
+
+        if not is_within_root(resolved, root):
+            broken.append(f"{rel}: file resolves outside workspace")
+            continue
+
+        if resolved.is_file():
+            files.append(f)
 
     def link(f, rel, target):
         nonlocal checked
@@ -102,6 +128,9 @@ def main():
             return  # web link, anchor, or a template's {placeholder}
         checked += 1
         path = (f.parent / urllib.parse.unquote(target.split("#")[0])).resolve()
+        if not is_within_root(path, root):
+            broken.append((f, target, "target escapes workspace"))
+            return
         if not path.exists():
             broken.append(f"{rel}: {target}")
         elif path.suffix == ".md" and path != f.resolve():
@@ -137,22 +166,62 @@ def main():
                         continue
                     checked += 1
                     hits = [(f.parent / p).resolve(), (root / p).resolve()]
+                    hits = [h for h in hits if is_within_root(h, root)]
+
                     if not any(h.exists() or (not strict and h.parent.is_dir()) for h in hits):
                         broken.append(f"{rel}: input `{p}`")
         nodes.append({"node": rel, "type": field(front, "type"), "title": title or f.stem,
                       "description": field(front, "description"), "tags": field(front, "tags")})
 
-    if graph_out:
+ 
+    if graph_out is not None:
+        if graph_out.is_symlink():
+            print(f"ERROR: Graph output must not be a symlink: {graph_out}")
+            return 2
+
+        parent = graph_out.parent
+        while parent != parent.parent:
+            if parent.is_symlink():
+                print(
+                    f"ERROR: Graph output parent must not be a symlink: {parent}"
+                )
+                return 2
+            parent = parent.parent
+
+        graph_out = graph_out.resolve()
+
+        if graph_out == root or root in graph_out.parents:
+            if graph_out.exists():
+                print(
+                    f"ERROR: Graph output would overwrite a workspace file: {graph_out}"
+                )
+                return 2
+
+        if not graph_out.parent.is_dir():
+            print(
+                f"ERROR: Graph output directory does not exist: {graph_out.parent}"
+            )
+            return 2
+
         try:
             where = Path(os.path.relpath(root, graph_out.parent)).as_posix()
-        except ValueError:  # another drive
+        except ValueError:
             where = root.as_posix()
-        with graph_out.open("w", encoding="utf-8", newline="\n") as out:
-            out.write(json.dumps({"root": where}) + "\n")
-            for n in nodes:
-                out.write(json.dumps(n, ensure_ascii=False) + "\n")
-            for a, b in dict.fromkeys(edges):
-                out.write(json.dumps({"edge": [a, b]}, ensure_ascii=False) + "\n")
+
+        try:
+            with graph_out.open("w", encoding="utf-8", newline="\n") as out:
+                out.write(json.dumps({"root": where}) + "\n")
+                for n in nodes:
+                    out.write(json.dumps(n, ensure_ascii=False) + "\n")
+                for a, b in dict.fromkeys(edges):
+                    out.write(
+                        json.dumps({"edge": [a, b]}, ensure_ascii=False) + "\n"
+                    )
+        except OSError as exc:
+            print(f"ERROR: Could not write graph output: {exc}")
+            return 2
+
+
 
     for b in broken:
         print(b)
@@ -161,4 +230,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
