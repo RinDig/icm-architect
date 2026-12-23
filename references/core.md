@@ -2,7 +2,7 @@
 
 The detail behind the invariants, from the ICM paper (arXiv:2603.16021) and production workspaces. Read this when writing contracts, arguing a structural call, or checking a workspace against the method.
 
-Contents: Five-layer hierarchy · Contract format · Naming · Library rules · Keeping steps small
+Contents: Five-layer hierarchy · Contract format · Naming · Library rules · Entry file over 60 lines · Keeping steps small
 
 ## The five-layer context hierarchy
 
@@ -66,6 +66,23 @@ Rules: inputs are exact backticked paths, split working vs reference. The proces
 - **The structure is the documentation.** If something needs explaining, the explanation goes in that folder's `CONTEXT.md`, not in a wiki elsewhere and not in anyone's head. A new collaborator should understand the pipeline by reading the CONTEXT files top to bottom, without running anything.
 - **Method and instance live apart.** The blank, reusable template of a structure is a different artifact from any filled-in deployment of it. When a structure proves out, extract the template before it tangles with the data.
 - **Working sessions end in artifacts.** A workshop, interview, or planning call that produces only slides has failed the structure; it should end with files the structure can shelve.
+
+## Entry file over 60 lines
+
+An entry file past ~60 lines is carrying rules beside its routes. In a code repo the rules are real (never log a token, every write needs a preview) and an agent must read them before changing code, so they move, not shrink:
+
+- `AGENTS.md`: identity, where things live, route by task, and one row per rule file ("before changing code, read `_meta/guardrails.md`").
+- `_meta/guardrails.md` (or `docs/` where the repo already has one): the rules, one section per area, each with its reason. A variant (a hosted branch) keeps its extra rules in a file of its own, so the shared file merges cleanly.
+- `_meta/change-map.md`, beside it: one row per kind of change, naming every file it must touch and the check that proves it. In a tree without a System map, this is the one-file version of `effects/`.
+
+```markdown
+| If you change | Open | Check |
+|---|---|---|
+| add a setting | the config loader, the example config, the settings table in the README | `python -m unittest tests.test_config` |
+| rename a public function | its module, the docs page, the changelog (breaking), every outside caller a search finds | each caller's own tests |
+```
+
+A row nobody can fill is a finding: that change has no known reach. Text that something outside quotes ("see AGENTS.md" in an error message, a published page built from a doc) keeps a routing row that still lands on the right file.
 
 ## Keeping steps small
 
