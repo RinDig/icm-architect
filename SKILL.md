@@ -68,7 +68,7 @@ Their pauses become stage boundaries. Their "I always check X before Y" become c
 
 **4. Write the contracts.** Root `AGENTS.md` (identity + routing table, from `assets/templates/entry.md`), plus the one-line pointer for each agent the owner uses that reads another name, always including the one you are running in ([references/core.md](references/core.md), Naming); root `CONTEXT.md` (the pipeline or schema), one `CONTEXT.md` per working folder, `setup/questionnaire.md` if the factory needs configuring per user. Inputs are exact backticked paths, split into working (this run) and reference (every run).
 
-**5. Validate with the walk test** (below).
+**5. Validate with the walk test** (below), then set up the recurring structural checks for version-controlled workspaces (see [Keep the checks running](#keep-the-checks-running)).
 
 ## Restructure mode
 
@@ -89,7 +89,7 @@ Their pauses become stage boundaries. Their "I always check X before Y" become c
 
 **6. Migrate: copy, verify, then remove.** Confirm the workspace is tracked or backed up first. Before any copy or rename, check whether the destination already exists case-folded: on Windows and macOS, renaming a file to `CONTEXT.md` silently overwrites an existing `context.md`, and a file inventory will not show the collision; surface every hit at the approval gate. Copy to the new home, verify parity (file count and content hash; for zipped office formats, compare the unzipped content), then remove the original, leaving a link where anything referred to it. Write the entry file and contracts, and dedupe toward one home per fact. If the structure will be reused, keep the blank template apart from this filled-in deployment.
 
-**7. Validate with the walk test.**
+**7. Validate with the walk test**, then set up the recurring structural checks for version-controlled workspaces (see [Keep the checks running](#keep-the-checks-running)).
 
 ## The walk test
 
@@ -105,6 +105,14 @@ Walk it cold, as an agent with no memory:
 - Is every broken invariant explained where it breaks?
 
 Then run the form's own checks, in its reference. If a step fails, fix the structure, not by explaining more but by moving or splitting files until the walk works.
+
+## Keep the checks running
+
+A successful walk is a snapshot, not an enforcement mechanism. In a Git workspace, propose to the owner adding `python -I _tools/links.py` from the workspace root to its existing pre-commit checks or CI. Copy the script into `_tools/` first if it is not there. Preserve existing hooks and use the project's chosen Python 3 executable. The check returns a non-zero exit code for unresolved paths, so propagate that status to fail the gate; do not swallow it.
+
+Run in CI on the clean checkout to validate the actual committed tree. Local hooks inspect working-tree files, which may differ from staged content, and are an early warning rather than a replacement for CI. If there is no suitable hook or CI, record the command under the workspace's check contract for manual use.
+
+For generated indexes, keep regenerating the relevant folders with `python -I _tools/index.py <folder>`. Only use a read-only `--check` commit gate when that option is available in the installed script; the current generator writes files. These checks cover links and generated indexes, not all ten invariants: the walk and form-specific checks still matter.
 
 ## Guardrails
 
